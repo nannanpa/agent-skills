@@ -20,21 +20,19 @@ python3 bridge.py <端点名>       # 收自己名下的信；无信静默 exit 
 - 收信＝人工或定时跑 `python3 bridge.py <本端端点名>`，stdout 返回一行 JSON（含信全文）。文件名不合式的文件不领、不报错，只在 stderr 报一行"未领 N 个不合式文件"。
 - 收件箱临时换目录加 `--ws <目录>`；收件箱目录建议写进 `.gitignore`（init 只提示，不自动改）。
 
-## 从 1.0.x 迁移（wb／dsh 用户）
+## 从 1.0.x 迁移（用固定角色名的老用户）
 
-v1.1.0 有两条**破坏性变更**：①命令面从 `bridge.py wb|dsh` 改为 `init` ＋ `bridge.py <端点名>`；②stdout JSON 的 `from`／`to` 从 `"WB"/"DSH"` 改为端点名。迁移三步：
+v1.1.0 有两条**破坏性变更**：①命令面从 `bridge.py <旧固定角色名>` 改为 `init` ＋ `bridge.py <端点名>`；②stdout JSON 的 `from`／`to` 从固定角色名改为端点名。迁移三步：
 
-1. `python3 bridge.py init`，把原来的两端登记成端点（名字仍可叫 `wb`、`dsh`）。
-2. 若端点用了新名字，加别名让旧命令继续可用：`python3 bridge.py init --alias wb=<本端> --alias dsh=<对端>`（已 init 过则手工编辑 `<收件箱>/bridge-endpoints.json` 的 `aliases`，这是别名唯一入口）。
+1. `python3 bridge.py init`，把原来的两端登记成端点（名字可沿用旧名）。
+2. 若端点用了新名字，让旧命令继续可用：跑 `python3 bridge.py init --alias <旧名>=<本端> --alias <旧名>=<对端>` 追加（`--alias` 是别名的唯一写入入口，见 SKILL.md 协议节；手工编辑注册表仅作应急）。
 3. 旧根目录平铺的信：收信时加 `--legacy-scan` 扫一遍；依赖旧 JSON 大写 `from` 的消费方加 `--legacy-from`（均只保留一个版本，CHANGELOG 详见下）。
 
 v1.1.0 起不再支持 `AGENT_BRIDGE_WS` 环境变量——收件箱由 init 记录＋`--ws` 覆盖取代。
 
 ## 发布记录
 
-- **2026-11-27 v1.1.0（多端点化）**：按核心层规格 v0.2 实现（双方签署，定版基线 `c54cb10a…`）。端点注册表＋每端点独立信箱子目录＋本机 identity；`init` 问三句一次落盘；限三按端点对计（同对正反合计，旧信按线程 slug 并计，只紧不松）；`claimed/` 全局单点、文件名带 `__to__<收端>__` 标签以复原端点对。**破坏性变更两条**（CLI 形态、JSON `from/to`），迁移见上节。脚本内不再出现旧端点字面（迁移节除外）。
-- **2026-11-18 v1.0.1（评测整改）**：收件箱路径参数化（`--ws`／`AGENT_BRIDGE_WS`）、`fcntl` 缺失降级不崩溃、转人工/读信失败改 stderr 提示；清理包外引用，补合规样例。
-- **2026-11-18 v1.0.0（首发，脱敏）**：B 档人工投递查看器定版，三件套补齐后发布。
+完整版本历史见 `CHANGELOG.md`（当前最新 v1.1.1）。
 
 ## 边界与已知限制
 

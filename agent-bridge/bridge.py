@@ -2,7 +2,7 @@
 # agent-bridge v0.2.0 —— 单机多 agent 的零常驻通讯桥（B 档「人工投递查看器」）
 #
 # 规格：2026-11-27_agent-bridge分发版-核心层规格v0.2.md（2026-11-27 双方签毕定版，签前基线 c54cb10a…）
-# 协议：信格式与闸门语义见《WB与DSH消息收发规范》v1.1；本文件只实现，不复述。
+# 协议：信格式与闸门语义由本文件自含实现（四段式＋限三＋回执即终＋转人工），不依赖包外文档。
 #
 # 用户只会遇到三样东西：端点（agent 的名字）、收件箱（一个共享目录）、信（一个文件）。
 # 用法：
@@ -11,7 +11,7 @@
 #   python3 bridge.py <端点名> --ws <目录>  # 临时换收件箱
 #
 # 退出码：参数/环境错 = 2（中文报错 + 怎么办）；无信、并发让路、闸门转人工 = 0。
-import argparse, glob, json, os, re, shutil, string, subprocess, sys, tempfile
+import argparse, glob, hashlib, json, os, re, shutil, string, subprocess, sys, tempfile
 from datetime import datetime
 
 try:
@@ -336,11 +336,13 @@ def cmd_receive(slug, argv):
             die(f"建目录失败：{d}（{e.strerror}）", "检查收件箱权限。")
 
     if HAS_FCNTL:
-        lock = open(os.path.join(tempfile.gettempdir(), "agent-bridge.lock"), "w")
+        lock_tag = hashlib.sha1(os.path.abspath(ws).encode()).hexdigest()[:8]
+        lock = open(os.path.join(tempfile.gettempdir(), f"agent-bridge-{lock_tag}.lock"), "w")
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            sys.exit(0)                            # 另一进程正在领信：静默让路
+            say("[bridge] 另一实例正在领同一收件箱，本轮跳过（退出码 0）。稍后重试或串行调用。")
+            sys.exit(0)
     else:
         say("[bridge] 当前系统无 fcntl，已降级为无锁运行：并发调用时可能重复领同一封信。")
 

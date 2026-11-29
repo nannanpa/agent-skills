@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-rule-miner 盘点脚本 v2.2.7：廉价枚举指定根目录下的 .md，输出"知识资产候选"。
+rule-miner 盘点脚本 v2.2.8：廉价枚举指定根目录下的 .md，输出"知识资产候选"。
 设计原则（来自实战）：不做语义解析，只统计字节、行数与文件名；计行需逐行读取，
 故 I/O 与文件总字节同阶（但不进模型上下文）。
 
@@ -10,7 +10,7 @@ v2.1 整改（2026-10-31 发布前置对照，对应规则 A/B/C）：
   - ③ --out FILE：将候选报告写入文件（扫描产物 sink）
   - ④ 冲突检测升级：KB_HIT 抽取知识库命中原文片段 + 初步矛盾分级(高/中)
 
-P0 整改（2026-11-01 DSH 外审回函）：
+P0 整改（2026-11-01 外审回函）：
   - P0-1 分布两段化：全盘 .md 分布（不含已排除的噪声目录）+ 候选分布；根目录归 (根目录)
   - P0-2 新增 --root DIR 限定扫描根（默认 ~/WorkBuddy）
   - P0-3 冲突分级改窗口判定（否定词须贴近命中词）
@@ -31,6 +31,8 @@ v2.2.5 整改（2026-11-02，回应 2.2.4 评测 O1–O4，攒批一次发）：
   - A6 统一"分布"口径唯一表述：文本报告标题与 SKILL.md 共用 ALL_MD_DIST_DESC 常量；
         JSON meta 增加 all_distribution_desc + distribution_note，三者对齐
 
+v2.2.8 修错（2026-11-29，回应 2.2.7 评测）：--resume 载入进度后校验扫描根一致性（不一致则告警并从头扫，
+            防跨场景续扫混入旧数据）；去协作拓扑字面。功能不变。
 v2.2.7 补丁（2026-11-27）：field-sample 示例去个人绝对路径（2.2.6 线上包脱敏遗漏纠正）。
 v2.2.6 整改（2026-11-27，攒批待发，回应 2.2.5 评测）：
   - B1 --kb 由单目录扩为多路径（重复传/逗号分隔，去重保序；多库 source 带库名前缀）
@@ -41,7 +43,7 @@ v2.2.6 整改（2026-11-27，攒批待发，回应 2.2.5 评测）：
 
 用法：
     python3 scripts/scan.py
-    python3 scripts/scan.py --root ~/WorkBuddy/2026-10-31-08-50-44 --kb ~/WorkBuddy/记忆分册
+    python3 scripts/scan.py --root ~/WorkBuddy/<任务工作区> --kb ~/WorkBuddy/记忆分册
     python3 scripts/scan.py --json --out /tmp/candidates.json
     python3 scripts/scan.py --timeout 30 --resume /tmp/progress.json --progress /tmp/progress.json
     python3 scripts/scan.py --selftest
@@ -56,7 +58,7 @@ import signal
 from collections import Counter
 from datetime import datetime
 
-_VERSION = "2.2.7"
+_VERSION = "2.2.8"
 DEFAULT_ROOT = os.path.expanduser("~/WorkBuddy")
 
 # 排除：全局记忆结构本身 + 已知噪声目录（walk 时不向下钻取）
@@ -312,7 +314,7 @@ def _selftest() -> int:
     def check(name, cond):
         checks.append((name, bool(cond)))
 
-    check("版本号为 2.2.7", _VERSION == "2.2.7")
+    check("版本号为 2.2.8", _VERSION == "2.2.8")
     check("EXCLUDE_DIRS 含关键噪声目录",
           all(d in EXCLUDE_DIRS for d in ("novels", "chapters", "references", "dist", "docs", "archive")))
     check("should_skip 命中噪声目录", should_skip("/a/novels/x.md") and should_skip("/a/references/y.md"))
@@ -424,6 +426,13 @@ def main() -> None:
     processed = set()
     if args.resume:
         resume_state = _load_progress(args.resume)
+        prev_root = resume_state.get("root")
+        resumed = True
+        if prev_root and os.path.abspath(prev_root) != os.path.abspath(root):
+            print(f"⚠️ 进度文件来自另一扫描根（{prev_root}），已忽略续扫、从头开始。",
+                  file=sys.stderr)
+            resume_state = {}
+            resumed = False
         files = [tuple(c) for c in resume_state.get("candidates", [])]
         all_dist = Counter(resume_state.get("all_dist", {}))
         all_count = resume_state.get("all_count", 0)
@@ -431,8 +440,9 @@ def main() -> None:
         skipped_large = resume_state.get("skipped_large", 0)
         skipped_timeout = resume_state.get("skipped_timeout", 0)
         processed = set(resume_state.get("processed", []))
-        print(f"↻ 已从进度文件续扫：已处理 {len(processed)} 个文件，继续未完成部分。",
-              file=sys.stderr)
+        if resumed:
+            print(f"↻ 已从进度文件续扫：已处理 {len(processed)} 个文件，继续未完成部分。",
+                  file=sys.stderr)
     else:
         files = []          # 候选清单（已读体积/行数）
         all_dist = Counter()  # 全盘 .md 分布（不含 EXCLUDE_DIRS 已排除的噪声目录；每个幸存 .md 都计，不只候选）

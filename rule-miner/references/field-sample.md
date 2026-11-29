@@ -95,10 +95,10 @@ v2 在原有"廉价枚举→核验→提取→并入"上，补了四项智能。
 用户在某个任务收尾时问："这个任务里沉淀的东西进全局记忆了吗？"或"刚才那轮工作有没有可复用的，顺手提一下"。
 
 ### 范围
-只扫**该任务工作区**（如 `~/WorkBuddy/2026-10-31-08-50-44/`），**不扫全盘**——数量少、秒级完成，可每次任务收尾跑。
+只扫**该任务工作区**（如 `~/WorkBuddy/<任务工作区>/`），**不扫全盘**——数量少、秒级完成，可每次任务收尾跑。
 
 ### 动作（Step 1–6 同，但 kb 指向六册、用 --root 限定范围）
-`python3 scripts/scan.py --root ~/WorkBuddy/2026-10-31-08-50-44 --kb ~/WorkBuddy/记忆分册 --out /tmp/task_cand.txt`
+`python3 scripts/scan.py --root ~/WorkBuddy/<任务工作区> --kb ~/WorkBuddy/记忆分册 --out /tmp/task_cand.txt`
 - 分布研判：任务工作区里通常只有 `*.md` 任务文档，富集区就是根目录与 `.workbuddy/memory/`。
 - grep 核验：与六册比对，多数会命中"已覆盖"（任务内沉淀常只是母本，精华已在册）。
 
@@ -126,14 +126,14 @@ v2 在原有"廉价枚举→核验→提取→并入"上，补了四项智能。
 ### 例 1：局部扫描 + JSON 落盘（最常用）
 ```bash
 python3 ~/.workbuddy/skills/rule-miner/scripts/scan.py \
-  --root ~/WorkBuddy/2026-10-31-08-50-44 \
+  --root ~/WorkBuddy/<任务工作区> \
   --json --out /tmp/rm-cand.json
 ```
 期望产物 `/tmp/rm-cand.json`，结构要点：
 ```json
 {
   "tool": "rule-miner scan.py",
-  "version": "2.2.5",
+  "version": "2.2.8",
   "root": "<你的工作区>/2026-10-31-08-50-44",
   "all_distribution_desc": "全盘 .md 分布（不含已排除的噪声目录）",
   "distribution_note": "all_distribution 不含已排除的噪声目录（novels/chapters/references/dist/docs/archive 等）；candidate_distribution 仅含命中资产类关键词的 .md",
@@ -153,7 +153,7 @@ python3 ~/.workbuddy/skills/rule-miner/scripts/scan.py \
 ```bash
 python3 ~/.workbuddy/skills/rule-miner/scripts/scan.py --selftest
 ```
-期望输出：10 条 `✅ PASS`，末行 `自检结果：全部通过 ✅`，退出码 0。
+期望输出：13 条 `✅ PASS`，末行 `自检结果：全部通过 ✅`，退出码 0。
 
 ### 例 3：大目录怕卡死——加超时 + 断点续扫
 ```bash
@@ -168,6 +168,6 @@ python3 ~/.workbuddy/skills/rule-miner/scripts/scan.py \
 ### 例 4：脚本级 sink（直接把报告交给下游 agent）
 ```bash
 python3 ~/.workbuddy/skills/rule-miner/scripts/scan.py \
-  --root ~/WorkBuddy/2026-10-31-08-50-44 --sink /tmp/rm-sink.txt
+  --root ~/WorkBuddy/<任务工作区> --sink /tmp/rm-sink.txt
 ```
 `/tmp/rm-sink.txt` 内容与默认 stdout 报告一致，可直接被下游流程消费。
