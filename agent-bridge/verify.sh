@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v0.2.1 验收（核心层规格 §7 十一条 + 闸门四条）；全部落在 /tmp，HOME 也指向 /tmp
+# 验收（核心层规格 §7 十一条 + 闸门四条）；全部落在 /tmp，HOME 也指向 /tmp
 # 用法：bash verify.sh   （在任意目录执行均可，被测文件＝本脚本同目录 bridge.py）
 set -u
 B="$(cd "$(dirname "$0")" && pwd)/bridge.py"   # 被测脚本＝本包内 bridge.py（可移植，不绑作者环境）
