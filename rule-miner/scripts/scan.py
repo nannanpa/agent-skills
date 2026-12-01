@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-rule-miner 盘点脚本 v2.2.8：廉价枚举指定根目录下的 .md，输出"知识资产候选"。
+rule-miner 盘点脚本 v2.2.9：廉价枚举指定根目录下的 .md，输出"知识资产候选"。
 设计原则（来自实战）：不做语义解析，只统计字节、行数与文件名；计行需逐行读取，
 故 I/O 与文件总字节同阶（但不进模型上下文）。
 
@@ -58,7 +58,7 @@ import signal
 from collections import Counter
 from datetime import datetime
 
-_VERSION = "2.2.8"
+_VERSION = "2.2.9"
 DEFAULT_ROOT = os.path.expanduser("~/WorkBuddy")
 
 # 排除：全局记忆结构本身 + 已知噪声目录（walk 时不向下钻取）
@@ -148,13 +148,18 @@ def asset_hint(rel: str, head: str = "") -> tuple:
     return "", ""
 
 
-def matched_kw(rel: str) -> list:
-    """从文件名里提取已命中的关键词，供 --kb 交叉核验与分级。"""
+def matched_kw(rel: str, head_buf: str = "") -> list:
+    """从文件名＋候选正文首段提取命中关键词，供 --kb 交叉核验与分级。
+    仅凭文件名会漏掉"正文命中但文件名无关键词"的候选（恒判 NEW 的假净增）；
+    head_buf 为调用方已流式读出的首段，不额外读文件、不突破 4MB 上限。"""
     base = os.path.basename(rel).replace(".md", "")
     hits = set()
     for pat in list(ASSET_TYPES.values()) + [RULE_KW]:
         for m in re.findall(pat, base):
             hits.add(m)
+        if head_buf:
+            for m in re.findall(pat, head_buf[:2048]):
+                hits.add(m)
     return sorted(hits)
 
 
@@ -194,12 +199,12 @@ def load_kb_multi(kb_dirs: list) -> list:
     return texts
 
 
-def kb_check(rel: str, kb_texts: list) -> tuple:
+def kb_check(rel: str, kb_texts: list, head_buf: str = "") -> tuple:
     """在内存知识库中检索候选关键词：命中即 KB_HIT 并抽取首条命中原文片段+出处（文件:行号）；
     未命中返回 NEW；kb_texts 为空列表表示知识库无可搜内容，亦返回 NEW。
     返回 (status, snippet, source)；status ∈ {NEW, KB_HIT}（KB_ERR 由调用方在加载失败时统一置位）。
     语义冲突由 grade_conflict 给初步分级。绝不把核验失败冒充 NEW。"""
-    kws = [k for k in matched_kw(rel) if len(k) >= 2]
+    kws = [k for k in matched_kw(rel, head_buf) if len(k) >= 2]
     if not kws or not kb_texts:
         return "NEW", "", ""
     for src, content in kb_texts:
@@ -314,7 +319,7 @@ def _selftest() -> int:
     def check(name, cond):
         checks.append((name, bool(cond)))
 
-    check("版本号为 2.2.8", _VERSION == "2.2.8")
+    check("版本号为 2.2.9", _VERSION == "2.2.9")
     check("EXCLUDE_DIRS 含关键噪声目录",
           all(d in EXCLUDE_DIRS for d in ("novels", "chapters", "references", "dist", "docs", "archive")))
     check("should_skip 命中噪声目录", should_skip("/a/novels/x.md") and should_skip("/a/references/y.md"))
@@ -326,6 +331,10 @@ def _selftest() -> int:
     check("MAX_FILE_BYTES 为 4MB", MAX_FILE_BYTES == 4 * 1024 * 1024)
     check("grade_conflict 否定词贴近→高", grade_conflict(["规则"], "此处禁止该规则") == "高")
     check("grade_conflict 无否定词→中", grade_conflict(["规则"], "此处有该规则") == "中")
+    # 内容级核验反查：候选文件名无关键词、正文首段有关键词时，须判 KB_HIT 而非 NEW
+    kb_s = [("知识库条目.md", "本条是硬约束：新增规则必附理由。")]
+    check("文件名无关键词也应能从正文命中 KB_HIT", kb_check("notes.md", kb_s, "硬约束：必附理由")[0] == "KB_HIT")
+    check("空知识库仍判 NEW（不冒充 KB_HIT）", kb_check("notes.md", [], "硬约束")[0] == "NEW")
     # 多库核验：用临时目录造两个库各放同名 .md，验证前缀真能区分出处（非假绿灯）
     try:
         import tempfile
@@ -389,6 +398,10 @@ def main() -> None:
         sys.exit(_selftest())
 
     # ① 工程级参数校验：中文友好报错 + 非零退出码
+    if args.out and args.sink and os.path.abspath(os.path.expanduser(args.out)) == os.path.abspath(os.path.expanduser(args.sink)):
+        print("❌ --out 与 --sink 指向同一文件，报告会被重复写入。\n"
+              "   两者取不同路径；只需一份报告时只传其中一个。", file=sys.stderr)
+        sys.exit(2)
     root = os.path.expanduser(args.root)
     kb_dirs = []  # 支持 --kb A --kb B 与 --kb A,B 两种传法；去重保序
     if args.kb:
@@ -502,8 +515,8 @@ def main() -> None:
                     if kb_err:
                         status, snippet, source, grade = "KB_ERR", "", "", ""
                     else:
-                        status, snippet, source = kb_check(rel, kb_texts)
-                        grade = grade_conflict(matched_kw(rel), snippet) if status == "KB_HIT" else ""
+                        status, snippet, source = kb_check(rel, kb_texts, head_buf)
+                        grade = grade_conflict(matched_kw(rel, head_buf), snippet) if status == "KB_HIT" else ""
                 else:
                     status, snippet, source, grade = "—", "", "", ""
                 files.append((rel, sz, lines, atype, provenance, status, snippet, source, grade))
