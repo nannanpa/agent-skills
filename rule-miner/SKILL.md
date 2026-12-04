@@ -162,7 +162,7 @@ python3 scripts/audit.py --selftest                         # 自检：正例不
 - 体检报告落 `<工作区>/规则库体检-YYYY-MM-DD.md`；结论只报"发现＋建议"，改不改由用户定。
 - 跨宿主可迁移：体检对象是任意"编号条目＋体积分层"的记忆文件，不绑死本机路径（路径为便捷默认值，换环境按 §六 改）。
 
-> **标准指针**：条目字段、进阶准入、落点判据、状态机、验收清单的统一标准见本包 `references/RULE-ARCHITECTURE.md`，用户级宿主专项见 `references/USER-RULE-STANDARD.md`（均 v1.0，随包分发）。本技能是标准的执行载体，脚本常量与标准须同值；改一处必须同步另一处。
+> **标准指针**：条目字段、进阶准入、落点判据、状态机、验收清单的统一标准见本包 `references/RULE-ARCHITECTURE.md`，用户级宿主专项见 `references/USER-RULE-STANDARD.md`（均 v1.1，随包分发）。本技能是标准的执行载体，脚本常量与标准须同值；改一处必须同步另一处。
 
 ## 五、知识锻造模式（build mode · v3.0 新增）
 
