@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-rule-miner 盘点脚本 v2.2.9：廉价枚举指定根目录下的 .md，输出"知识资产候选"。
+rule-miner 盘点脚本 v2.3.0：廉价枚举指定根目录下的 .md，输出"知识资产候选"。
 设计原则（来自实战）：不做语义解析，只统计字节、行数与文件名；计行需逐行读取，
 故 I/O 与文件总字节同阶（但不进模型上下文）。
 
@@ -58,7 +58,7 @@ import signal
 from collections import Counter
 from datetime import datetime
 
-_VERSION = "2.2.9"
+_VERSION = "2.3.0"
 DEFAULT_ROOT = os.path.expanduser("~/WorkBuddy")
 
 # 排除：全局记忆结构本身 + 已知噪声目录（walk 时不向下钻取）
@@ -97,7 +97,17 @@ RULE_KW = (
 )
 
 # 已知纯噪声目录（命中即整目录跳过）
-NOISE_HINTS = ("章节", "chapters", "novel", "小说", "references", "文献", "works/")
+#   · EXCLUDE_DIRS 已按「整段相等」收掉 novels/chapters/works/references/docs/blob/archive 等标准噪声目录；
+#   · NOISE_HINTS 是**补充网**，用于兜住「噪声词＋其他字」组成的目录名（如 小说研读/、old-works/）。
+#   ⚠ ASCII 提示词必须按**词边界**匹配，不能用裸子串——
+#     裸子串会把 default-workspace / 我的workspaces 这类**正规目录**整枝剪掉，
+#     导致扫描报「候选 0」＝假阴性（2026-12-02 实测坐实：改词边界前后，同一目录 0 → 1 候选）。
+#     CJK 提示词无词边界概念，仍用子串匹配。
+NOISE_HINTS = ("章节", "chapters", "novel", "小说", "references", "文献", "works")
+# 提示词中属 ASCII 的部分走词边界匹配；CJK 的走子串匹配
+_NOISE_ASCII = tuple(h for h in NOISE_HINTS if h.isascii())
+_NOISE_CJK = tuple(h for h in NOISE_HINTS if not h.isascii())
+
 
 # 初步矛盾分级用的否定/反向标记（仅词面启发，最终由人裁决；须贴近命中词）
 NEG_MARKERS = ("禁止", "不准", "不允许", "不得", "不应", "切勿", "严禁", "勿")
@@ -111,6 +121,29 @@ def _read_timeout_handler(signum, frame):
     raise _ReadTimeout()
 
 
+def _ascii_word_in_segment(seg: str, hint: str) -> bool:
+    """ASCII 提示词按**词边界**匹配目录段。
+
+    命中条件：hint 在 seg 中出现，且其左右两侧（若存在）不是字母/数字/下划线。
+    这样 default-workspace 不会被 works 命中（works 右侧还有 'p'），
+    而 old-works / works-archive / works 仍能命中（边界是 '-' 或段首尾）。
+    ★不依赖 regex 的 \\b（不同实现对 \\b 的支持不一致，已在本项目留下实证）。
+    """
+    if not hint:
+        return False
+    start = 0
+    while True:
+        i = seg.find(hint, start)
+        if i < 0:
+            return False
+        left_ok = (i == 0) or not (seg[i - 1].isalnum() or seg[i - 1] == "_")
+        j = i + len(hint)
+        right_ok = (j >= len(seg)) or not (seg[j].isalnum() or seg[j] == "_")
+        if left_ok and right_ok:
+            return True
+        start = i + 1
+
+
 def should_skip(path: str) -> bool:
     for d in EXCLUDE_DIRS:
         if f"/{d}/" in path or path.endswith(f"/{d}"):
@@ -118,13 +151,16 @@ def should_skip(path: str) -> bool:
     if os.path.basename(path) in EXCLUDE_FILES:
         return True
     # 噪声提示词只匹配"目录名"（路径各段中除末段文件名之外的部分），
-    # 对目录段做子串匹配——既能兜住含 noise 词的目录（如 小说研读/、novels/），
-    # 又不会把含 noise 词的文件名（如 小说方法论.md、novel_approaches.md）误跳。
+    # 不计入末段文件名——故 小说方法论.md、novel_approaches.md 这类正规文件名不会被误跳。
+    #   · ASCII 提示词走词边界匹配（见 _ascii_word_in_segment）
+    #   · CJK 提示词无词边界概念，仍走子串匹配（小说研读/ 应被跳掉）
     parts = path.split("/")
     dir_parts = parts[:-1]  # 末段是文件名，不计入
-    for h in NOISE_HINTS:
-        h = h.rstrip("/")
+    for h in _NOISE_CJK:
         if any(h in d for d in dir_parts):
+            return True
+    for h in _NOISE_ASCII:
+        if any(_ascii_word_in_segment(d, h) for d in dir_parts):
             return True
     return False
 
@@ -319,12 +355,21 @@ def _selftest() -> int:
     def check(name, cond):
         checks.append((name, bool(cond)))
 
-    check("版本号为 2.2.9", _VERSION == "2.2.9")
+    check("版本号为 2.3.0", _VERSION == "2.3.0")
     check("EXCLUDE_DIRS 含关键噪声目录",
           all(d in EXCLUDE_DIRS for d in ("novels", "chapters", "references", "dist", "docs", "archive")))
     check("should_skip 命中噪声目录", should_skip("/a/novels/x.md") and should_skip("/a/references/y.md"))
     check("should_skip 不误杀正规文件",
           (not should_skip("/a/notes.md")) and (not should_skip("/a/novel_approaches.md")))
+    # 回归断言（2026-12-02 修）：ASCII 噪声词须按词边界匹配，
+    # 否则 default-workspace / 我的workspaces 这类正规目录会被整枝剪掉 → 扫描报「候选 0」假阴性。
+    check("should_skip 不误杀含噪声词子串的正规目录名",
+          (not should_skip("/a/default-workspace/1024-guotang/x.md"))
+          and (not should_skip("/a/我的workspaces/x.md")))
+    check("should_skip 仍能命中词边界的噪声目录",
+          should_skip("/a/old-works/x.md") and should_skip("/a/works-archive/x.md"))
+    check("should_skip 仍能命中 CJK 噪声目录",
+          should_skip("/a/小说研读/x.md"))
     check("文件名命中资产类型（硬约束）", asset_hint("安全红线与门禁.md", "")[0] == "硬约束")
     check("内容指纹二次匹配（方法论）", asset_hint("notes.md", "本文阐述方法论与框架设计")[0] == "方法论")
     check("内容指纹无命中返回空", asset_hint("notes.md", "")[0] == "")
