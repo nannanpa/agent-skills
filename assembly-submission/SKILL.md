@@ -7,7 +7,7 @@ version: 1.0.0
 
 # 调阅汇编上报与三方对账（assembly-submission）
 
-> **名称**：中文「调阅汇编上报」，slug `assembly-submission`（2026-11-18 用户定名）。发布前已查重（2026-11-18）：与已发库零撞车；**SkillHub 同名探针 404＝号未占**（对照组 200 证明探针有效；原始记录见 `CHANGELOG.md`），发布前复核一次即可。复核命令：`curl -s --http1.1 -m 8 -o /dev/null -w '%{http_code}' https://api.skillhub.cn/api/v1/skills/assembly-submission`——**404＝号未占，200＝已占，000＝网络抖动须重试，不可把 000 当"不存在"**。改名成本＝`mv` 目录＋改 `name`（第 2 行）＋两处标题（`SKILL.md:8`、`CHANGELOG.md:1`）；脚本路径已统一写作 `<skill目录>/scripts/...`，改名无需再动路径。
+> **名称**：中文「调阅汇编上报」，slug `assembly-submission`（2026-11-18 定名）。
 
 ## 0 · 定位与边界
 
