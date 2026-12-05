@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!--
+  ══ 虚构样例（发布包用）══
+  本文件全部数据为虚构，人物、数字、路径均不含任何真实用户信息。
+  作用：展示本技能产物的形态；同时演示"同一技能、不同排布"——它与真数样例是两种完全不同的版面。
+  生成时须以真源现跑数据替换，遵循 SKILL.md 步骤 5 与验收清单。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>使用盘点（虚构样例）</title>
+<style>
+  :root{--bg:#14161a;--panel:#1d2027;--fg:#e8e6e1;--dim:#8a8f9a;--blue:#6c9bd2;--amber:#d9a441;--rule:#2a2e37}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--fg);font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;line-height:1.7;padding:40px 18px}
+  .wrap{max-width:760px;margin:0 auto}
+  .hdr{border:1px solid var(--rule);padding:22px 24px;background:var(--panel)}
+  .hdr .t{font-size:22px;letter-spacing:.12em}
+  .hdr .p{color:var(--dim);margin-top:6px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:16px 0}
+  .cell{border:1px solid var(--rule);background:var(--panel);padding:16px 18px}
+  .cell .k{color:var(--dim);font-size:11px;letter-spacing:.15em}
+  .cell .v{font-size:30px;color:var(--blue);margin:4px 0}
+  .cell .v small{font-size:13px;color:var(--dim)}
+  .cell .d{color:var(--dim);font-size:11.5px}
+  h2{font-size:12px;color:var(--amber);letter-spacing:.25em;margin:26px 0 10px}
+  table{width:100%;border-collapse:collapse}
+  td{padding:6px 10px;border-bottom:1px solid var(--rule)}
+  td.n{text-align:right;color:var(--fg)}
+  .bar{display:inline-block;height:8px;background:var(--amber);vertical-align:middle;border-radius:1px}
+  .lrow{display:flex;justify-content:space-between;border-bottom:1px dashed var(--rule);padding:9px 2px}
+  .lrow .name{color:var(--fg)}
+  .lrow .num{color:var(--blue)}
+  .lrow .memo{color:var(--dim);font-size:11.5px;margin-top:2px}
+  .foot{color:var(--dim);font-size:11px;margin-top:26px;border-top:1px solid var(--rule);padding-top:14px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div class="t">使用盘点 · 虚构样例</div>
+    <div class="p">示例人物"小陈"，5 月开始用 Agent，12 月做第一次盘点。所有数字均为虚构。</div>
+  </div>
+
+  <div class="grid">
+    <div class="cell"><div class="k">累计消耗</div><div class="v">14,780<small> 分</small></div><div class="d">日均 61 分，折≈¥517。它是成本。</div></div>
+    <div class="cell"><div class="k">API 步数</div><div class="v">6,840<small> 步</small></div><div class="d">输入 1,024M／输出 8.9M tok。</div></div>
+    <div class="cell"><div class="k">会话</div><div class="v">142<small> 个</small></div><div class="d">发言 380 条／回复 3,900 条／工具调用 5,200 次。</div></div>
+    <div class="cell"><div class="k">沉淀登记</div><div class="v">34<small> 条</small></div><div class="d">方法 9＋工具 8＋知识 14＋构想 3；技能 4 项。</div></div>
+  </div>
+
+  <h2>按月消耗（虚构）</h2>
+  <table>
+    <tr><td>05</td><td class="n">2,100 分</td><td><span class="bar" style="width:117px"></span></td></tr>
+    <tr><td>06</td><td class="n">1,400 分</td><td><span class="bar" style="width:78px"></span></td></tr>
+    <tr><td>07</td><td class="n">900 分</td><td><span class="bar" style="width:50px"></span></td></tr>
+    <tr><td>08</td><td class="n">1,150 分</td><td><span class="bar" style="width:64px"></span></td></tr>
+    <tr><td>09</td><td class="n">2,800 分</td><td><span class="bar" style="width:156px"></span></td></tr>
+    <tr><td>10</td><td class="n">3,600 分</td><td><span class="bar" style="width:200px"></span></td></tr>
+    <tr><td>11</td><td class="n">2,050 分</td><td><span class="bar" style="width:114px"></span></td></tr>
+    <tr><td>12</td><td class="n">780 分</td><td><span class="bar" style="width:43px"></span></td></tr>
+  </table>
+  <p class="d" style="color:var(--dim);margin-top:8px">条宽＝当月/3,600（10 月峰）线性，每 18px＝180 分。图例：条＝积分。</p>
+
+  <h2>五条线（虚构线名）</h2>
+  <div class="lrow"><div><div class="name">输出线</div><div class="memo">报告、讲稿、图文成品</div></div><div class="num">41</div></div>
+  <div class="lrow"><div><div class="name">工具线</div><div class="memo">脚本、自动化、小工具</div></div><div class="num">35</div></div>
+  <div class="lrow"><div><div class="name">学习线</div><div class="memo">课程、考证、读书笔记</div></div><div class="num">28</div></div>
+  <div class="lrow"><div><div class="name">存档线</div><div class="memo">清单、台账、复盘记录</div></div><div class="num">16</div></div>
+  <div class="lrow"><div><div class="name">生活线</div><div class="memo">家庭事务、出行安排</div></div><div class="num">12</div></div>
+
+  <h2>口径</h2>
+  <div class="cell" style="grid-column:1/-1">
+    <div class="d">① 消耗是成本不是产出，沉淀列才是留下的东西；② 会话数与发言数不是一个单位；③ 五线命中＝文件名关键词计数，只作主题分布；④ 本页数据全部虚构，仅演示形态。</div>
+  </div>
+
+  <div class="foot">虚构样例 · agent-usage-inventory · 单文件零依赖 · 数字为编造示例，不代表任何真实用户</div>
+</div>
+</body>
+</html>

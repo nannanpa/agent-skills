@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<!--
+  ══ 参考样例 · 六节视图（agent-usage-inventory，2026-12-04 实跑产物）══
+  ⚠ 本文件含真实个人使用数据（积分/会话/线名/决策语境），仅限本机私用；
+    打包发布时必须排除本文件，发布包用「样例-虚构版.html」替代（脱敏闸判据）。
+  定位：这是"上一次跑出来长什么样"，供理解产物形态——不是基座、不是起点、不必长得像它。
+  SKILL.md 步骤 5：每次按当次数据形态重新创作排布（用户口径：出来不同的才是要的效果）。
+  不变的只有四样：①六节骨架（或按场景定节）②无障碍配色（颜色不作唯一信息通道）
+  ③单文件零依赖零后端 ④数据纪律（真源／口径／线性刻度）。
+  鼓励变的：排版风格、配色搭配、图形选型、节的组织与命名。
+  生成后必跑 scripts/check_view.py 双层验收（references/验收清单.md）。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent 使用盘点 · 2026 | WorkBuddy 真数</title>
+<style>
+:root{
+  --ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f1f5f9;--card:#fff;
+  --blue:#1d4ed8;--orange:#c2410c;--purple:#6d28d9;--teal:#0f766e;--slate:#475569;
+  --warn:#b45309;--warnbg:#fffbeb;--okbg:#eff6ff;
+  --r:12px;--sh:0 1px 3px rgba(15,23,42,.08),0 8px 24px rgba(15,23,42,.04);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.6;font-size:14px;-webkit-font-smoothing:antialiased}
+.wrap{display:flex;min-height:100vh}
+aside{width:212px;flex:none;background:#111c33;color:#cbd5e1;padding:26px 18px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{color:#fff;font-size:17px;font-weight:700;letter-spacing:.4px}
+.brandsub{font-size:11px;color:#94a3b8;margin:5px 0 26px;line-height:1.5}
+aside nav a{display:block;color:#cbd5e1;text-decoration:none;padding:9px 11px;border-radius:8px;margin-bottom:4px;font-size:13px}
+aside nav a:hover{background:rgba(255,255,255,.09);color:#fff}
+aside nav a b{display:inline-block;width:18px;color:#7dd3fc;font-weight:600}
+.side-note{margin-top:26px;padding-top:15px;border-top:1px solid rgba(255,255,255,.12);font-size:11px;color:#94a3b8;line-height:1.7}
+.side-note strong{color:#e2e8f0}
+main{flex:1;min-width:0;padding:28px 34px 60px;max-width:1160px}
+header h1{font-size:25px;font-weight:700;letter-spacing:-.3px}
+header .sub{color:var(--muted);font-size:13px;margin-top:5px}
+.flags{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.flag{font-size:11px;padding:4px 9px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--slate)}
+.flag.blue{background:var(--okbg);border-color:#bfdbfe;color:var(--blue)}
+.flag.amber{background:var(--warnbg);border-color:#fde68a;color:var(--warn)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0 28px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 17px;box-shadow:var(--sh);border-top:3px solid var(--blue)}
+.kpi.o{border-top-color:var(--orange)}.kpi.p{border-top-color:var(--purple)}.kpi.t{border-top-color:var(--teal)}
+.kpi .k{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:26px;font-weight:700;margin:7px 0 2px;letter-spacing:-.5px}
+.kpi .v small{font-size:13px;font-weight:500;color:var(--muted)}
+.kpi .d{font-size:11px;color:var(--muted);line-height:1.5}
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:18px;box-shadow:var(--sh);scroll-margin-top:16px}
+section>h2{font-size:17px;font-weight:700;display:flex;align-items:center;gap:9px;margin-bottom:4px}
+section>h2 .num{display:inline-flex;width:23px;height:23px;border-radius:6px;background:#111c33;color:#fff;font-size:12px;align-items:center;justify-content:center}
+section>.lead{font-size:12px;color:var(--muted);margin-bottom:18px}
+h3{font-size:13px;font-weight:700;margin:18px 0 9px;color:var(--slate);display:flex;align-items:center;gap:7px}
+h3:first-of-type{margin-top:4px}
+h3::before{content:"";width:3px;height:13px;background:var(--blue);border-radius:2px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 9px;border-bottom:1px solid #f1f5f9}
+tr:last-child td{border-bottom:none}
+td.n,th.n{text-align:right}
+.scroll{overflow-x:auto}
+.note{background:var(--warnbg);border-left:3px solid var(--warn);padding:10px 13px;border-radius:0 7px 7px 0;font-size:12px;color:#78350f;margin:12px 0;line-height:1.65}
+.note.info{background:var(--okbg);border-left-color:var(--blue);color:#1e3a8a}
+.note b{font-weight:700}
+.chartbox{border:1px solid var(--line);border-radius:9px;padding:14px 12px 8px;background:#fcfdff}
+caption{caption-side:top;text-align:left;font-size:11px;color:#94a3b8;padding-bottom:6px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;background:#f1f5f9;padding:1px 5px;border-radius:4px;color:var(--slate)}
+/* 月度柱图 */
+.barrow{display:grid;grid-template-columns:52px 1fr 74px;align-items:center;gap:10px;margin-bottom:7px;font-size:11.5px}
+.barrow .lab{color:var(--slate);text-align:right;font-variant-numeric:tabular-nums}
+.barrow .track{height:17px;background:#f1f5f9;border-radius:3px;position:relative;overflow:hidden}
+.barrow .fill{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:3px}
+.barrow .fill.o{background:repeating-linear-gradient(45deg,var(--orange),var(--orange) 4px,#e07b45 4px,#e07b45 8px)}
+.barrow .val{color:var(--slate);font-variant-numeric:tabular-nums}
+.barrow.hi .lab,.barrow.hi .val{font-weight:700;color:var(--blue)}
+/* 五线卡 */
+.lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:8px}
+.lcard{border:1px solid var(--line);border-radius:9px;padding:14px;background:#fff;border-top:3px solid var(--blue)}
+.lcard.o{border-top-color:var(--orange)}.lcard.p{border-top-color:var(--purple)}
+.lcard.t{border-top-color:var(--teal)}.lcard.s{border-top-color:var(--slate)}
+.lcard .t{font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.lcard .t span{font-size:11px;color:var(--muted);font-weight:500}
+.lcard .big{font-size:22px;font-weight:700;margin:8px 0 2px}
+.lcard .desc{font-size:11.5px;color:var(--muted);line-height:1.6}
+.lcard ul{list-style:none;margin-top:10px;padding-top:9px;border-top:1px solid #f1f5f9;font-size:11.5px}
+.lcard li{padding:3px 0;color:var(--slate)}
+/* 热力格 */
+.heat td{padding:3px;text-align:center;font-size:11px;border:1px solid #fff;border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--slate);margin-bottom:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+footer{margin-top:24px;padding:18px 22px;background:#fff;border:1px solid var(--line);border-radius:var(--r);font-size:11.5px;color:var(--muted);line-height:1.8}
+footer b{color:var(--slate)}
+@media(max-width:860px){
+ aside{width:100%;height:auto;position:static;padding:18px}
+ aside nav{display:flex;flex-wrap:wrap;gap:4px}aside nav a{margin:0;font-size:12px}
+ .side-note{display:none}.wrap{display:block}main{padding:20px 16px 40px}
+ .kpis{grid-template-columns:repeat(2,1fr)}
+}
+@media print{aside{display:none}main{padding:0}section{box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<aside>
+  <div class="brand">Agent 使用盘点</div>
+  <div class="brandsub">2026 · 截至 12-04<br>平台记录 + 账本真数</div>
+  <nav>
+    <a href="#total"><b>01</b> 全年总量</a>
+    <a href="#rhythm"><b>02</b> 月度节奏</a>
+    <a href="#lines"><b>03</b> 五条线</a>
+    <a href="#topic"><b>04</b> 线×月分布</a>
+    <a href="#assets"><b>05</b> 沉淀资产</a>
+    <a href="#rules"><b>06</b> 口径与取数</a>
+  </nav>
+  <div class="side-note">
+    <strong>口径纪律</strong><br>
+    积分／步数＝平台实读；会话目录＝本机文件；沉淀条目＝INDEX 登记。<br><br>
+    三者各自成立，<b>不互相折算</b>。
+  </div>
+</aside>
+
+<main>
+<header>
+  <h1>Agent 使用盘点 · 2026</h1>
+  <div class="sub">跨度 2026-03-19 → 12-04 ｜ 五条线：交付／技能软件／制度学术／家庭学业／方法资产</div>
+  <div class="flags">
+    <span class="flag blue">真源：平台 jsonl ＋ 本机目录 ＋ INDEX</span>
+    <span class="flag">零手工录入</span>
+    <span class="flag amber">平台消耗 ≠ 产出归因</span>
+  </div>
+</header>
+
+<section id="total">
+  <h2><span class="num">01</span>全年总量</h2>
+  <p class="lead">四个量来自四个独立真源，不折算、不加总成一个"工作量分数"。</p>
+  <div class="kpis">
+    <div class="kpi">
+      <div class="k">积分消耗（credit 实扣）</div>
+      <div class="v">48,071<small> 分</small></div>
+      <div class="d">＋3–4 月旧格式折算 ≈982 → 合计≈49,053<br>日均 188／月均 5,638 ｜ 折≈¥1,717</div>
+    </div>
+    <div class="kpi o">
+      <div class="k">真实 API 步</div>
+      <div class="v">79,663<small> 步</small></div>
+      <div class="d">其中免费模型扣 0 的 31,818 步<br>输入 10,526.1M／输出 70.99M tok</div>
+    </div>
+    <div class="kpi p">
+      <div class="k">会话与发言</div>
+      <div class="v">736<small> 会话</small></div>
+      <div class="d">用户真实发言 1,566 条／349,932 字<br>助手回复 51,980 条／工具调用 82,641 次</div>
+    </div>
+    <div class="kpi t">
+      <div class="k">沉淀资产（INDEX 登记）</div>
+      <div class="v">87<small> 条</small></div>
+      <div class="d">方法 22＋工具 24＋知识 38＋构想 3<br>另有记忆分册 16 本、已发技能 19 项</div>
+    </div>
+  </div>
+  <div class="note"><b>不要把 48,071 分说成"我干了多少活"。</b>它是平台扣费记录，含长会话反复重发的浪费——Top3 会话就占 36.4%，Top10 占 54.5%。真正资产在下面第三节的沉淀条目，那才是留下来的东西。</div>
+</section>
+
+<section id="rhythm">
+  <h2><span class="num">02</span>月度节奏</h2>
+  <p class="lead">同一张图里并排两条真数：蓝＝积分消耗（实扣），斜纹＝API 步数。柱长按各自最大值线性映射。</p>
+  <div class="chartbox">
+    <div class="legend"><span><i style="background:var(--blue)"></i>积分消耗</span><span><i style="background:var(--orange)"></i>API 步数（斜纹）</span></div>
+    <div class="barrow"><div class="lab">04月</div><div class="track"><div class="fill" style="width:3.8%"></div></div><div class="val">632 分</div></div>
+    <div class="barrow"><div class="lab">05月</div><div class="track"><div class="fill" style="width:49.4%"></div></div><div class="val">8,173 分</div></div>
+    <div class="barrow"><div class="lab">06月</div><div class="track"><div class="fill" style="width:31.5%"></div></div><div class="val">5,209 分</div></div>
+    <div class="barrow"><div class="lab">07月</div><div class="track"><div class="fill" style="width:17.8%"></div></div><div class="val">2,955 分</div></div>
+    <div class="barrow"><div class="lab">08月</div><div class="track"><div class="fill" style="width:2.6%"></div></div><div class="val">428 分</div></div>
+    <div class="barrow"><div class="lab">09月</div><div class="track"><div class="fill" style="width:19.7%"></div></div><div class="val">3,256 分</div></div>
+    <div class="barrow hi"><div class="lab">10月</div><div class="track"><div class="fill" style="width:100%"></div></div><div class="val">16,556 分</div></div>
+    <div class="barrow"><div class="lab">11月</div><div class="track"><div class="fill" style="width:54.4%"></div></div><div class="val">9,011 分</div></div>
+    <div class="barrow"><div class="lab">12月</div><div class="track"><div class="fill" style="width:11.2%"></div></div><div class="val">1,852 分</div></div>
+    <p style="font-size:10.5px;color:#94a3b8;margin:8px 0 0">积分柱：max=16,556.27（10月），宽%=当月/max×100。</p>
+  </div>
+  <h3>同月 API 步数（斜纹对照）</h3>
+  <div class="chartbox">
+    <div class="barrow"><div class="lab">04月</div><div class="track"><div class="fill o" style="width:1.3%"></div></div><div class="val">423 步</div></div>
+    <div class="barrow"><div class="lab">05月</div><div class="track"><div class="fill o" style="width:14.3%"></div></div><div class="val">4,669 步</div></div>
+    <div class="barrow"><div class="lab">06月</div><div class="track"><div class="fill o" style="width:11.5%"></div></div><div class="val">3,749 步</div></div>
+    <div class="barrow"><div class="lab">07月</div><div class="track"><div class="fill o" style="width:9.3%"></div></div><div class="val">3,020 步</div></div>
+    <div class="barrow"><div class="lab">08月</div><div class="track"><div class="fill o" style="width:9.1%"></div></div><div class="val">2,973 步</div></div>
+    <div class="barrow"><div class="lab">09月</div><div class="track"><div class="fill o" style="width:15.5%"></div></div><div class="val">5,052 步</div></div>
+    <div class="barrow"><div class="lab">10月</div><div class="track"><div class="fill o" style="width:64.2%"></div></div><div class="val">20,926 步</div></div>
+    <div class="barrow hi"><div class="lab">11月</div><div class="track"><div class="fill o" style="width:100%"></div></div><div class="val">32,580 步</div></div>
+    <div class="barrow"><div class="lab">12月</div><div class="track"><div class="fill o" style="width:19.2%"></div></div><div class="val">6,271 步</div></div>
+    <p style="font-size:10.5px;color:#94a3b8;margin:8px 0 0">步数柱：max=32,580（11月）。</p>
+  </div>
+  <div class="note info"><b>两峰错位是有意义的：</b>10 月积分最高（长会话烧分），11 月步数最高（多而短的任务）。10-23 的结论"别开超长会话"在这张图上得到印证——降本靠换打法，不靠少干活。</div>
+  <h3>本机会话目录（按创建月）</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>月</th><th class="n">05</th><th class="n">06</th><th class="n">07</th><th class="n">08</th><th class="n">09</th><th class="n">10</th><th class="n">11</th><th class="n">12</th><th class="n">合计</th></tr></thead>
+    <tbody><tr><td>目录数</td><td class="n">17</td><td class="n">8</td><td class="n">14</td><td class="n">9</td><td class="n">15</td><td class="n up">98</td><td class="n up">126</td><td class="n">19</td><td class="n"><b>306</b></td></tr></tbody>
+  </table></div>
+  <p class="src">口径：仅统计 <code>~/WorkBuddy/</code> 下以日期命名的会话目录（共 306）；另有非会话目录与根层文件不计。与平台 736 个 jsonl 不是同一计数单位。</p>
+</section>
+
+<section id="lines">
+  <h2><span class="num">03</span>五条线</h2>
+  <p class="lead">按证据类型分，不按动作分——沿用你 12-02 给女儿任务线定的规矩。括号里是真凭据，不是形容。</p>
+  <div class="lines">
+    <div class="lcard">
+      <div class="t">交付线 <span>对外／对上成品</span></div>
+      <div class="big">258</div>
+      <div class="desc">文件名关键词命中数（仅主题分布证据，非工作量）</div>
+      <ul>
+        <li>专题报告 PPT 三版＋回退件（10-21）</li>
+        <li>讲座 PPT／讲稿／8 页备注（11-11~15）</li>
+        <li>教育评价改革汇总表 6 件（11-02）</li>
+        <li>申博特色材料核数（12-01~02）</li>
+      </ul>
+    </div>
+    <div class="lcard o">
+      <div class="t">技能软件线 <span>单列</span></div>
+      <div class="big">19</div>
+      <div class="desc">skills.json 已发布技能（＋本机技能目录 74 项）</div>
+      <ul>
+        <li>rule-miner 3.0.0／skill-miner 1.2.1</li>
+        <li>docx 三件套＋xlsx-cross-check</li>
+        <li>自产工具 T1–T24（积分仪表／机检等）</li>
+        <li>三库台账＋全域视图生成器（只读）</li>
+      </ul>
+    </div>
+    <div class="lcard p">
+      <div class="t">制度学术线 <span>本职主业</span></div>
+      <div class="big">296</div>
+      <div class="desc">文件名关键词命中数；发规制度库 12 份</div>
+      <ul>
+        <li>三个议事规则 77 条＋权限线速查</li>
+        <li>学位授予点增设年度核查（11-20）</li>
+        <li>指标库核对与征询意见收敛（11-08~09）</li>
+        <li>GLOBAL-RULES 签到 v1.7（11-20 生效）</li>
+      </ul>
+    </div>
+    <div class="lcard t">
+      <div class="t">家庭学业线 <span>09 月启动</span></div>
+      <div class="big">18</div>
+      <div class="desc">关键词命中数（档案在独立工作区，故偏低）</div>
+      <ul>
+        <li>成绩跟踪表 4 sheet／周测 19 条</li>
+        <li>期中复盘＋家长会纪要对号入座</li>
+        <li>物化生组合分析／军校招生核查</li>
+        <li>12-04 学业仪表盘（零维护视图）</li>
+      </ul>
+    </div>
+    <div class="lcard s">
+      <div class="t">方法资产线 <span>可复用</span></div>
+      <div class="big">87</div>
+      <div class="desc">INDEX 登记的 M22＋T24＋K38＋P3</div>
+      <ul>
+        <li>记忆分册 16 本（10-23 自 MEMORY 拆出）</li>
+        <li>引流贴核查五步／外审不同源纪律</li>
+        <li>统计基线与判据复算纪律 M16</li>
+        <li>沉淀便签（待分流，两周一次）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note"><b>数字怎么读：</b>五线卡上的 258／296／208／49／18 是"文件名关键词命中"，只说明主题分布，<b>不能当工作量</b>——一个文件的名字里出现关键词就计 1，跟文件大小、难度无关。真正可数的硬凭据是 19 项已发技能、87 条 INDEX 登记、12 份制度库。</div>
+</section>
+
+<section id="topic">
+  <h2><span class="num">04</span>线 × 月分布</h2>
+  <p class="lead">同一套关键词按月统计。看的是"哪条线在什么时候起来"，不是产值。</p>
+  <div class="scroll"><table class="heat">
+    <thead><tr><th>线 ＼ 月</th><th class="n">05</th><th class="n">06</th><th class="n">07</th><th class="n">08</th><th class="n">09</th><th class="n">10</th><th class="n">11</th><th class="n">12</th><th class="n">合计</th></tr></thead>
+    <tbody>
+      <tr><td>交付线</td><td class="n">28</td><td class="n">5</td><td class="n">18</td><td class="n">3</td><td class="n">5</td><td class="n">57</td><td class="n">135</td><td class="n">7</td><td class="n"><b>258</b></td></tr>
+      <tr><td>技能软件线</td><td class="n">5</td><td class="n">—</td><td class="n">1</td><td class="n">—</td><td class="n">—</td><td class="n">122</td><td class="n">74</td><td class="n">6</td><td class="n"><b>208</b></td></tr>
+      <tr><td>制度学术线</td><td class="n">23</td><td class="n">6</td><td class="n">20</td><td class="n">—</td><td class="n">1</td><td class="n">82</td><td class="n">136</td><td class="n">28</td><td class="n"><b>296</b></td></tr>
+      <tr><td>家庭学业线</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">16</td><td class="n">1</td><td class="n">1</td><td class="n">—</td><td class="n"><b>18</b></td></tr>
+      <tr><td>方法资产线</td><td class="n">10</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">2</td><td class="n">4</td><td class="n">22</td><td class="n">11</td><td class="n"><b>49</b></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note info"><b>三个拐点读得出来：</b>① 09 月家庭学业线突然出现（16）——档案空间 09-14 建立；② 10 月技能软件线从 1 跳到 122——技能审计、发版、工具批量沉淀那个月；③ 11 月交付线 135、方法资产线 22——讲座交付＋规则归册的月份。这三处跟月份大事记对得上。</div>
+</section>
+
+<section id="assets">
+  <h2><span class="num">05</span>沉淀资产（硬凭据）</h2>
+  <p class="lead">来自 INDEX.md 与 skills.json，逐条可点开核对，不是估算。</p>
+  <div class="scroll"><table>
+    <thead><tr><th>资产</th><th class="n">数量</th><th>真源</th><th>代表项</th></tr></thead>
+    <tbody>
+      <tr><td>方法类 M</td><td class="n">22</td><td>INDEX.md §一</td><td>M16 统计基线复算纪律／M22 发版件核验 7 条</td></tr>
+      <tr><td>工具类 T</td><td class="n">24</td><td>INDEX.md §二</td><td>积分总量.py／图形机检.py／技能全域视图.py</td></tr>
+      <tr><td>知识类 K</td><td class="n">37</td><td>INDEX.md §三</td><td>发规制度库／三库台账／全域裁决单</td></tr>
+      <tr><td>构想类 P</td><td class="n">3</td><td>INDEX.md §四</td><td>指标体系填报系统／跨端函件通道／公文专家 v1.3</td></tr>
+      <tr><td>记忆分册</td><td class="n">16</td><td>记忆分册目录</td><td>技能线与发布／验收与自证／作业面与文档技术</td></tr>
+      <tr><td>已发布技能</td><td class="n">19</td><td>skills.json</td><td>rule-miner 3.0.0／relation-scope 3.5.2</td></tr>
+      <tr><td>本机技能目录</td><td class="n">74</td><td>~/.workbuddy/skills/</td><td>含自建／第三方／备份／元数据目录，非全是已发</td></tr>
+      <tr><td>制度库</td><td class="n">12</td><td>zhiduku/台账.md</td><td>另有第 13 份 md 文件、台账待重排</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="rules">
+  <h2><span class="num">06</span>口径与取数</h2>
+  <p class="lead">这页本身也按"零维护"做：数字在生成时从真源读出并写死，下次重跑命令再生成。</p>
+  <div class="scroll"><table>
+    <thead><tr><th>这一屏</th><th>真源</th><th>取数命令</th></tr></thead>
+    <tbody>
+      <tr><td>积分／步数／会话数／Top 集中度</td><td>~/.workbuddy/projects/**/*.jsonl</td><td><code>python3 ~/WorkBuddy/工具/积分总量.py --明细</code></td></tr>
+      <tr><td>用户发言／助手回复／工具调用</td><td>同上（role=user 过滤口径）</td><td><code>python3 ~/WorkBuddy/工具/统计对话量.py</code></td></tr>
+      <tr><td>会话目录按月</td><td>~/WorkBuddy/ 下日期命名目录</td><td><code>ls -1 ~/WorkBuddy/</code> 后按前缀计数</td></tr>
+      <tr><td>五线关键词命中／线×月</td><td>会话目录内文件名</td><td>一次性脚本扫文件名，仅主题分布</td></tr>
+      <tr><td>沉淀资产条目</td><td>~/WorkBuddy/INDEX.md</td><td><code>Read INDEX.md</code> 数 M/T/K/P 行</td></tr>
+      <tr><td>已发布技能</td><td>skillhub-publish/skills.json</td><td><code>json.load → len</code></td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><b>三条不许混的口径：</b>① 积分≠工作量（Top10 占 54.5%，含长会话浪费）；② 会话目录 306 ≠ 平台 jsonl 736（计数单位不同）；③ 对话量脚本的"按月发言"与积分、目录分布对不上（3–4 月旧格式集中在少数超长会话），故本页只引它的总量、不引它的月度分布。</div>
+</section>
+
+<footer>
+  <b>边界</b>：本页是年度盘点视图，不回写任何真源文件；不替任何产出做归因，平台消耗只作资源账。<br>
+  生成时间 2026-12-04 18:49 · 数据截至 2026-12-04 18:49 · 按技能 agent-usage-inventory 六步工作流生成 · 静态视图，重跑上表命令再生成。
+</footer>
+</main>
+</div>
+</body>
+</html>
