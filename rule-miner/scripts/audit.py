@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-rule-miner 体检脚本 v2.3.0：规则库「向内查」四项只读健康检查。
+rule-miner 体检脚本：规则库「向内查」四项只读健康检查（版本读自 _meta.json）。
 
-设计目的（2026-12-01 首跑后固化）：把 SKILL.md §三·五 的四项判据、阈值、条目切分、
+设计目的（2026-12-01 首跑后固化）：把 SKILL.md §四 的四项判据、阈值、条目切分、
 规范化口径全部写进本脚本，**换一个 agent 实现也得到完全一致的结果**——
 agent 只负责调用本脚本，不得自行按描述重写判据或调阈值。
 
-四项判据（常量集中在本文件，SKILL.md §三·五 同步同值）：
+四项判据（常量集中在本文件，SKILL.md §四 同步同值）：
   1. 编号唯一性：正则 NUMBER_RE 抽编号 → Counter 查重号与缺号；判据连续 1..N。
   2. 语义重复：条目规范化（去行首编号／加粗／反引号、压空白）→ 字符 3-gram
      Jaccard 与 SequenceMatcher；**仅对 ≥200B 的条目比较**（短条目字面模板相似
@@ -34,13 +34,50 @@ import re
 import sys
 import argparse
 import difflib
+import json
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-_VERSION = "2.3.0"
+# ---- 版本：单一真源＝_meta.json（2026-12-05 B 案；见 CHANGELOG 3.0.1 补记）----
+# 本脚本不再自带版本字面量。升版只改 _meta.json 一处，文档与脚本自动同源。
+_SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_META_PATH = os.path.join(_SKILL_DIR, "_meta.json")
 
-# ---- 判据常量：与 SKILL.md §三·五 同值，改一处必须同步另一处 ----
+
+def _load_version():
+    """从 _meta.json 取 version。取不到即硬退出，**绝不 fallback 到写死值**：
+    fallback 会把「版本失联」静默伪装成正常，正是 3.0.0 升版漏改脚本常量、
+    而自检断言又把旧值钉死、校验器反而证明旧值正确的根因。"""
+    try:
+        with open(_META_PATH, encoding="utf-8") as f:
+            v = json.load(f).get("version", "")
+    except Exception as e:
+        sys.stderr.write(f"FATAL: 读不到 {_META_PATH} 的版本：{e}\n")
+        sys.exit(6)
+    if not re.match(r"^\d+\.\d+\.\d+$", str(v)):
+        sys.stderr.write(f"FATAL: _meta.json version 非法：{v!r}\n")
+        sys.exit(6)
+    return v
+
+
+_VERSION = _load_version()
+
+
+def _doc_version():
+    """读 SKILL.md frontmatter 的 version。frontmatter 是静态 YAML、无法从 _meta 继承，
+    只能靠比对来防漂移——3.0.0 升版正是这里与脚本常量同时漏改、而无人比对。"""
+    path = os.path.join(_SKILL_DIR, "SKILL.md")
+    try:
+        with open(path, encoding="utf-8") as f:
+            head = f.read(4096)
+    except Exception:
+        return None
+    m = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$", head, re.M)
+    return m.group(1) if m else None
+
+
+# ---- 判据常量：与 SKILL.md §四 同值，改一处必须同步另一处 ----
 NUMBER_RE = re.compile(r"^(\d+)\. ")
 J_THRESHOLD = 0.28
 R_THRESHOLD = 0.45
@@ -161,7 +198,7 @@ def render(res: dict) -> str:
         f"# 规则库体检报告 · {datetime.now().strftime('%Y-%m-%d')}",
         "",
         f"> 被检：常驻层 `{res['mem']}`；分册 `{res['fence']}`。",
-        f"> 判据版本：rule-miner audit.py v{_VERSION}（阈值固化在脚本，与 SKILL.md §三·五 同值）。",
+        f"> 判据版本：rule-miner audit.py v{_VERSION}（阈值固化在脚本，与 SKILL.md §四 同值）。",
         f"> **{HARD_BOUNDARY}**",
         "",
         "## 1. 编号唯一性",
@@ -222,7 +259,8 @@ def _selftest() -> int:
     def check(name, cond):
         checks.append((name, bool(cond)))
 
-    check("版本号为 2.3.0", _VERSION == "2.3.0")
+    check("版本号形态合法（读自 _meta.json，不再写死）", bool(re.fullmatch(r"\d+\.\d+\.\d+", _VERSION)))
+    check("SKILL.md frontmatter 与 _meta.json 同源", _doc_version() == _VERSION)
     check("阈值常量与文档同值",
           (J_THRESHOLD, R_THRESHOLD, SIM_MIN_BYTES, MEM_TARGET_BYTES // 1024,
            FENCE_WARN_BYTES // 1024, FENCE_MAX_BYTES // 1024, NARR_MIN_BYTES, NARR_MIN_SIGNALS)
@@ -257,7 +295,7 @@ def _selftest() -> int:
                       for v in big["vols"]))
             r = render(b)
             check("报告含硬边界声明", "不进提案池、不算净增" in r)
-            check("报告含判据版本", "audit.py v2.3.0" in r)
+            check("报告含判据版本", f"audit.py v{_VERSION}" in r)
     except OSError:
         check("自检临时目录可执行", False)
     ok = True
@@ -281,6 +319,11 @@ def main() -> None:
 
     if args.selftest:
         sys.exit(_selftest())
+
+    doc_v = _doc_version()
+    if doc_v != _VERSION:
+        print(f"⚠ 版本不同源：SKILL.md frontmatter={doc_v!r} vs _meta.json={_VERSION!r}"
+              "（升版漏改其一；本脚本一律以 _meta.json 为准）", file=sys.stderr)
 
     mem = Path(args.mem).expanduser() if args.mem else default_mem()
     fence = Path(args.fence).expanduser() if args.fence else default_fence()

@@ -14,11 +14,36 @@ rule-miner 3.0 的第三个机读入口（与 scan.py 挖掘、audit.py 体检�
 """
 import argparse
 import json
+import os
 import re
 import sys
 import tempfile
 from pathlib import Path
 from datetime import date
+
+# ---- 版本：单一真源＝_meta.json（2026-12-05 B 案；见 CHANGELOG 3.0.1 补记）----
+# 本脚本不再自带版本字面量。升版只改 _meta.json 一处，文档与脚本自动同源。
+_SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_META_PATH = os.path.join(_SKILL_DIR, "_meta.json")
+
+
+def _load_version():
+    """从 _meta.json 取 version。取不到即硬退出，**绝不 fallback 到写死值**：
+    fallback 会把「版本失联」静默伪装成正常，正是 3.0.0 升版漏改脚本常量、
+    而自检断言又把旧值钉死、校验器反而证明旧值正确的根因。"""
+    try:
+        with open(_META_PATH, encoding="utf-8") as f:
+            v = json.load(f).get("version", "")
+    except Exception as e:
+        sys.stderr.write(f"FATAL: 读不到 {_META_PATH} 的版本：{e}\n")
+        sys.exit(6)
+    if not re.match(r"^\d+\.\d+\.\d+$", str(v)):
+        sys.stderr.write(f"FATAL: _meta.json version 非法：{v!r}\n")
+        sys.exit(6)
+    return v
+
+
+_VERSION = _load_version()
 
 # ---- 闸门阈值（真源：rule-miner SKILL.md §五·6 / 2026-11-14 裁定）----
 FENCE_WARN_KB = 64
@@ -409,6 +434,7 @@ def main() -> None:
     ap.add_argument("--force", action="store_true", help="允许覆盖 --out 已存在文件")
     ap.add_argument("--apply", action="store_true", help="点头后落盘（默认 dry-run）")
     ap.add_argument("--selftest", action="store_true", help="自检并退出")
+    ap.add_argument("--version", action="version", version=f"rule-miner 锻造脚本 v{_VERSION}")
     a = ap.parse_args()
 
     if a.selftest:

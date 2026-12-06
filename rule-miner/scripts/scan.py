@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-rule-miner 盘点脚本 v2.3.0：廉价枚举指定根目录下的 .md，输出"知识资产候选"。
+rule-miner 盘点脚本：廉价枚举指定根目录下的 .md，输出"知识资产候选"（版本读自 _meta.json）。
 设计原则（来自实战）：不做语义解析，只统计字节、行数与文件名；计行需逐行读取，
 故 I/O 与文件总字节同阶（但不进模型上下文）。
 
@@ -58,7 +58,29 @@ import signal
 from collections import Counter
 from datetime import datetime
 
-_VERSION = "2.3.0"
+# ---- 版本：单一真源＝_meta.json（2026-12-05 B 案；见 CHANGELOG 3.0.1 补记）----
+# 本脚本不再自带版本字面量。升版只改 _meta.json 一处，文档与脚本自动同源。
+_SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_META_PATH = os.path.join(_SKILL_DIR, "_meta.json")
+
+
+def _load_version():
+    """从 _meta.json 取 version。取不到即硬退出，**绝不 fallback 到写死值**：
+    fallback 会把「版本失联」静默伪装成正常，正是 3.0.0 升版漏改脚本常量、
+    而自检断言又把旧值钉死、校验器反而证明旧值正确的根因。"""
+    try:
+        with open(_META_PATH, encoding="utf-8") as f:
+            v = json.load(f).get("version", "")
+    except Exception as e:
+        sys.stderr.write(f"FATAL: 读不到 {_META_PATH} 的版本：{e}\n")
+        sys.exit(6)
+    if not re.match(r"^\d+\.\d+\.\d+$", str(v)):
+        sys.stderr.write(f"FATAL: _meta.json version 非法：{v!r}\n")
+        sys.exit(6)
+    return v
+
+
+_VERSION = _load_version()
 DEFAULT_ROOT = os.path.expanduser("~/WorkBuddy")
 
 # 排除：全局记忆结构本身 + 已知噪声目录（walk 时不向下钻取）
@@ -355,7 +377,7 @@ def _selftest() -> int:
     def check(name, cond):
         checks.append((name, bool(cond)))
 
-    check("版本号为 2.3.0", _VERSION == "2.3.0")
+    check("版本号形态合法（读自 _meta.json，不再写死）", bool(re.fullmatch(r"\d+\.\d+\.\d+", _VERSION)))
     check("EXCLUDE_DIRS 含关键噪声目录",
           all(d in EXCLUDE_DIRS for d in ("novels", "chapters", "references", "dist", "docs", "archive")))
     check("should_skip 命中噪声目录", should_skip("/a/novels/x.md") and should_skip("/a/references/y.md"))
