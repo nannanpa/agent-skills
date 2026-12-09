@@ -27,7 +27,7 @@
 | [memory-cleanup](./memory-cleanup/) | macOS 内存卫生：默认只读巡检（空闲/swap/自动化浏览器实例/常驻通信进程），四参数阈值可配且每次先报当前阈值，白名单路径精确清理、回收站两段式归档；卖判据不卖一键清理 |
 | [docs-cross-check](./docs-cross-check/) | 同构多篇 Word 材料交稿前的横切一致性复核：序号连续性、目标条格式、篇幅分布、篇内重复指标四维一次扫完，按篇号给证据；只查横向对不对得齐，只处理 .docx |
 | [agent-bridge](./agent-bridge/) | 智能体通讯桥：零常驻的 agent 间消息桥，共享目录互递任务/回执，按〔线程〕限三领信与停函收口（回执即终／第 4 封硬拦），收件箱可配置；纯标准库脚本，由人或定时任务拉起 |
-| [comp-builder](./comp-builder/) | 把 Compositor 的重复性工作交给 AI：图像模型生成/改图素材、脚本程序化拼装多图层 .comp 工程包并唤起 Compositor 精修；含 41 版格式兼容扫描（manifest v11 逐版核验）。需 macOS 26+ Apple 芯片并自装 [Compositor](https://github.com/robbietilton/Compositor)（Wonder Assembly LLC，MIT）；AI 素材通常自带模型水印，取舍与处理选项见技能内分叉 |
+| [comp-builder](./comp-builder/) | 把 Compositor 的重复性工作交给 AI：图像模型生成/改图素材、脚本程序化拼装多图层 .comp 工程包并唤起 Compositor 精修；v1.1.0 起支持透明底直出／分层生成／局部改图三模式（对齐视觉资产思路，标清做不到边界）。含 App v1.4.8→v1.9.2 全链格式兼容扫描（manifest v11 逐版核验）。需 macOS 26+ Apple 芯片并自装 [Compositor](https://github.com/robbietilton/Compositor)（Wonder Assembly LLC，MIT）；AI 素材通常自带模型水印，取舍与处理选项见技能内分叉 |
 
 ## 实践笔记
 

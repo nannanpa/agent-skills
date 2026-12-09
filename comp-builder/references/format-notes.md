@@ -1,8 +1,8 @@
 # .comp 工程包格式速查（官方 ProjectStore.swift 实测口径）
 
-来源：`docs/project-format.md` + `Compositor/IO/ProjectStore.swift`（逆向基线 v1.4.8，manifest version **11**；2026-12-02 已逐版复核至 v1.8.1，格式口径未变）。
+来源：`docs/project-format.md` + `Compositor/IO/ProjectStore.swift`（逆向基线 v1.4.8，manifest version **11**；2026-12-09 已逐版复核至 v1.9.2，格式口径未变）。
 
-> **版本兼容现状（2026-12-02 逐版本实测）**：本机 App **v1.8.1**，与上游最新版齐平；v1.4.8 → v1.8.1 共 41 版**全部接受 manifest v11**，本页三条红线零失效（v1.7.2 起 `ProjectManifest.current` 22→23，`supported` 仍为 `Set(1...current).union([27])`）。逐版本数据见 `UPSTREAM-MERGE.md` 第五节；复扫命令 `python3 ../scripts/scan_app_updates.py --since v1.4.8`。
+> **版本兼容现状（2026-12-09 逐版本实测）**：本机 App **v1.9.2**（build 88），与上游最新版齐平；v1.4.8 → v1.9.2 全链**全部接受 manifest v11**，本页三条红线零失效（`ProjectManifest.current` 23→24 于 v1.9.1，`supported` 仍为 `Set(1...current).union([27])`）。逐版本数据见 `UPSTREAM-MERGE.md` 第五节；复扫命令 `python3 ../scripts/scan_app_updates.py --since v1.8.1`（HTTPS 被代理拦时用 SSH 克隆 + `--offline --repo`）。
 >
 > ⚠ **别只看最新版 tag**——v1.5.6/v1.5.7 曾把 `supported` 改为 `Set(upstreamVersions=1...14)∪{27,current}`（**显式排除 15/16**），v1.5.8 起才改回连续区间 `Set(1...current)∪{27}`。
 
