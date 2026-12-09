@@ -28,7 +28,7 @@
 | [docs-cross-check](./docs-cross-check/) | 同构多篇 Word 材料交稿前的横切一致性复核：序号连续性、目标条格式、篇幅分布、篇内重复指标四维一次扫完，按篇号给证据；只查横向对不对得齐，只处理 .docx |
 | [agent-bridge](./agent-bridge/) | 智能体通讯桥：零常驻的 agent 间消息桥，共享目录互递任务/回执，按〔线程〕限三领信与停函收口（回执即终／第 4 封硬拦），收件箱可配置；纯标准库脚本，由人或定时任务拉起 |
 | [comp-builder](./comp-builder/) | 把 Compositor 的重复性工作交给 AI：图像模型生成/改图素材、脚本程序化拼装多图层 .comp 工程包并唤起 Compositor 精修；v1.1.0 起支持透明底直出／分层生成／局部改图三模式（对齐视觉资产思路，标清做不到边界）。含 App v1.4.8→v1.9.2 全链格式兼容扫描（manifest v11 逐版核验）。需 macOS 26+ Apple 芯片并自装 [Compositor](https://github.com/robbietilton/Compositor)（Wonder Assembly LLC，MIT）；AI 素材通常自带模型水印，取舍与处理选项见技能内分叉 |
-
+| [hipda-extract](./hipda-extract/) | HiPDA 论坛撷萃：给一条 4d4y.com 帖子 URL 或作者 UID，读帖子正文/作者全部主题/页面真实外链/指定作者索引归集，按「问题→方案→关键参数→坑」提炼技术贴；另带 24 小时新帖扫描（可配定时）、跨日查重台账与发帖起草备料。复用本人已登录浏览器 profile，不破解登录、不做全站爬取、不代发帖 |
 ## 实践笔记
 
 | 文档 | 内容 |
