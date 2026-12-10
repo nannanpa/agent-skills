@@ -9,18 +9,34 @@
   正文红字 = 补充完善的新增内容（含段内过渡词）
   蓝色楷体 = 出处说明与修改说明（非答卷正文，正式提交时删除）
 """
-from docx import Document
-from docx.shared import Pt, Mm, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
-from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.oxml.ns import qn
+import sys, json, tempfile
+from pathlib import Path
+
+try:
+    from docx import Document
+    from docx.shared import Pt, Mm, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.oxml.ns import qn
+    from docx.opc.exceptions import PackageNotFoundError
+    _DOCX_ERR = None
+except ImportError as _e:  # 依赖缺失不静默降级，main 统一报 E_DEP_MISSING
+    _DOCX_ERR = _e
+    Document = Pt = Mm = RGBColor = None
+    WD_ALIGN_PARAGRAPH = WD_LINE_SPACING = WD_TABLE_ALIGNMENT = qn = None
+    PackageNotFoundError = type('PackageNotFoundError', (Exception,), {})
 
 SRC = r'脱敏源文稿.docx'
 OUT = r'样例答卷-单段版.docx'
 
-BLACK = RGBColor(0, 0, 0)
-RED = RGBColor(0xC0, 0x00, 0x00)
-BLUE = RGBColor(0x1F, 0x4E, 0x79)
+# 错误码 → 退出码（一一对应，消息均不带 traceback）
+ERR_EXIT = {'E_DEP_MISSING': 4, 'E_SRC_NOT_FOUND': 2, 'E_OUT_LOCKED': 3,
+            'E_KEY_NOT_FOUND': 5, 'E_CASE_FILE': 6}
+
+HERE = Path(__file__).resolve().parent
+BLACK = RGBColor(0, 0, 0) if RGBColor else None
+RED = RGBColor(0xC0, 0x00, 0x00) if RGBColor else None
+BLUE = RGBColor(0x1F, 0x4E, 0x79) if RGBColor else None
 
 # ---------------- 案例数据 ----------------
 # body: [(文字, 'n'=原文/'a'=新增), ...] —— 按行文顺序合并为一个自然段
@@ -173,28 +189,49 @@ CASES = [
 ]
 
 
+# ---------------- 源稿读取（docx / txt 双通道） ----------------
+def read_source_paragraphs(src_path):
+    """读源稿段落文本：.docx 用 python-docx；.txt 直接按行。
+    文件不存在抛 FileNotFoundError；docx 损坏抛 PackageNotFoundError（交给 main 映射）。"""
+    p = Path(src_path)
+    if not p.is_file():
+        # 相对路径锚定脚本目录；docx 缺失时回退同名 .txt 夹具（发布包不含 docx）
+        alt = HERE / p.name
+        if alt.is_file():
+            p = alt
+        elif p.suffix.lower() == '.docx' and p.with_suffix('.txt').is_file():
+            p = p.with_suffix('.txt')
+        elif (HERE / Path(src_path)).with_suffix('.txt').is_file():
+            p = (HERE / Path(src_path)).with_suffix('.txt')
+        else:
+            raise FileNotFoundError('源稿不存在：%s（已试脚本同目录同名文件与同名 .txt 夹具）' % src_path)
+    if p.suffix.lower() == '.txt':
+        return [ln.strip() for ln in p.read_text(encoding='utf-8').splitlines() if ln.strip()]
+    doc = Document(str(p))
+    return [x.text.strip() for x in doc.paragraphs if x.text.strip()]
+
+
 # ---------------- 校验原文出处（案例序号） ----------------
-def locate_case_numbers(src_path, cases):
-    """在原文稿中按'案例：'标记分段，定位每个所选案例的序号，并抽取起句。"""
-    doc = Document(src_path)
+def locate_case_numbers(paragraphs, cases):
+    """按'案例：'标记分段，定位每个所选案例序号并抽起句；返回 (定位表, 源案例总数)。"""
     blocks = []          # (case_no, text)
     cur = 0
-    for p in doc.paragraphs:
-        t = p.text.strip()
+    for t in paragraphs:
         if not t:
             continue
         if t.startswith('案例：'):   # 排除"案例名称："等标题行，仅统计"案例："分隔标记
             cur += 1
         blocks.append((cur, t))
+    total = cur
     result = {}
     for c in cases:
         hit = [(no, t) for no, t in blocks if c['key'] in t]
         if not hit:
-            raise RuntimeError(f"未在原文中定位到案例：{c['no']} {c['key']}")
+            raise LookupError(f"未在原文中定位到案例：{c['no']} {c['key']}")
         no, t = hit[0]
         start = t[:26]
         result[c['no']] = (no, start)
-    return result
+    return result, total
 
 
 # ---------------- 排版工具 ----------------
@@ -251,8 +288,9 @@ def add_case_heading(doc, text):
     set_run(p.add_run(text), '黑体', 16, bold=True)
 
 
-def build():
-    located = locate_case_numbers(SRC, CASES)
+def build(paragraphs, total_src, cases, submit=False):
+    located, total = locate_case_numbers(paragraphs, cases)
+    n_pick = len(cases)
 
     doc = Document()
     sec = doc.sections[0]
@@ -272,8 +310,8 @@ def build():
                       '代表性典型性案例：明确主要研究方向、研究成果、社会影响以及培育前后对比等内容'
                       '（案例应与该培育专项支持有直接关联性，写明培育的过程）。（每个案例不超过500字）'), '仿宋', 14)
 
-    # 编制与标注说明
-    add_note(doc, '本答卷从原文稿45个候选案例中选取6个，选取标准：①要素完整'
+    # 编制与标注说明（候选数/选取数由数据计算，换题不留旧数字）
+    add_note(doc, f'本答卷从原文稿{total}个候选案例中选取{n_pick}个，选取标准：①要素完整'
                   '（研究方向、培育过程、研究成果、社会影响、培育前后对比五要素齐备或易于补全）；'
                   '②与该培育专项支持有直接关联、培育过程清晰；③成果标志性突出（国家级项目、高水平论文、横向转化等）；'
                   '④学科代表性（覆盖理学、工学、食品科学、人文社科）。每个案例的表述合并为一个自然段。', prefix='【编制说明】')
@@ -283,17 +321,19 @@ def build():
     # 案例总览表
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(6)
-    set_run(p.add_run('六项案例总览'), '黑体', 16, bold=True)
-    table = doc.add_table(rows=1 + len(CASES), cols=6)
+    cn = {3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八'}
+    set_run(p.add_run(f'{cn.get(n_pick, n_pick)}项案例总览'), '黑体', 16, bold=True)
+    table = doc.add_table(rows=1 + n_pick, cols=6)
     table.style = 'Table Grid'
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = False
     headers = ['序号', '案例（自拟标题）', '青年教师', '主要研究方向', '原文稿出处', '标志性成果']
-    widths = [Mm(12), Mm(46), Mm(18), Mm(26), Mm(22), Mm(32)]
+    widths = [Mm(10), Mm(42), Mm(16), Mm(24), Mm(21), Mm(33)]  # 合计 146mm ≤ A4 可用 146.6mm
     for j, h in enumerate(headers):
         cell = table.rows[0].cells[j]
         cell.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
         set_run(cell.paragraphs[0].add_run(h), '黑体', 11, bold=True)
-    for i, c in enumerate(CASES, start=1):
+    for i, c in enumerate(cases, start=1):
         row = table.rows[i]
         vals = [c['no'].replace('案例', ''), c['title'].split('——')[0], c['teacher'],
                 c['field'], f"第{located[c['no']][0]}个案例", c['core']]
@@ -306,9 +346,9 @@ def build():
         for row in table.rows:
             row.cells[j].width = w
 
-    # 六个案例（每个案例一个自然段）
+    # 各案例（每个案例一个自然段）
     counts = {}
-    for c in CASES:
+    for c in cases:
         case_no, start = located[c['no']]
         add_case_heading(doc, f"{c['no']}：{c['title']}")
         add_note(doc, f'原文稿第{case_no}个案例（“案例：”标题之后），正文起句为“{start}……”，'
@@ -319,23 +359,99 @@ def build():
         for i, m in enumerate(c['mods'], start=1):
             add_note(doc, m, prefix='【修改说明%d】' % i if len(c['mods']) > 1 else '【修改说明】')
 
+    Path(OUT).parent.mkdir(parents=True, exist_ok=True)
     doc.save(OUT)
-    return counts, located
+
+    # --submit：生成提交版 docx，仅移除蓝色 run，保留黑/红与正文完整性
+    if submit:
+        submit_out = str(Path(OUT).with_name(Path(OUT).stem + '_提交版.docx'))
+        strip_blue_and_save(doc, submit_out)
+        print('提交版（已去蓝）：', submit_out)
+
+    return counts, located, total
 
 
-if __name__ == '__main__':
+def strip_blue_and_save(doc, out_path):
+    """删除所有蓝色楷体 run（出处/修改说明），黑字与红字原样保留；核扫断言蓝 run=0。"""
+    removed = 0
+    for para in doc.paragraphs:
+        for run in list(para.runs):
+            c = run.font.color
+            if c is not None and c.rgb is not None and str(c.rgb) == str(BLUE):
+                run._element.getparent().remove(run._element)
+                removed += 1
+    doc.save(out_path)
+    # 核扫：读回提交版，断言蓝 run=0
+    chk = Document(out_path)
+    remain = 0
+    for para in chk.paragraphs:
+        for run in para.runs:
+            c = run.font.color
+            if c is not None and c.rgb is not None and str(c.rgb) == str(BLUE):
+                remain += 1
+    if remain:
+        raise RuntimeError('E_SUBMIT_BLUE_LEFT: 提交版仍有 %d 个蓝 run' % remain)
+    print(f'  去蓝核扫：移除 {removed} 个蓝 run，读回剩余 0 个（OK）')
+
+
+def main(argv=None):
+    global OUT
     import argparse
-    ap = argparse.ArgumentParser(description='从源 Word 文稿选取案例，生成单段版三色标注答卷')
-    ap.add_argument('--src', default=SRC, help='源 Word 文稿路径（默认同目录 脱敏源文稿.docx）')
+    _stage = 'src'
+    ap = argparse.ArgumentParser(description='从源 Word/TXT 文稿选取案例，生成单段版三色标注答卷')
+    ap.add_argument('--src', default=SRC, help='源稿路径（.docx 或 .txt；默认同目录 脱敏源文稿.docx，缺失自动用同名 .txt 夹具）')
     ap.add_argument('--out', default=OUT, help='输出答卷 docx 路径')
-    args = ap.parse_args()
-    SRC, OUT = args.src, args.out
-    counts, located = build()
+    ap.add_argument('--submit', action='store_true', help='另生成「*_提交版.docx」，移除全部蓝色出处/修改标注')
+    ap.add_argument('--cases', help='替换案例数据的 JSON 文件（换题只改这个文件；结构同 CASES）')
+    args = ap.parse_args(argv)
+
+    if _DOCX_ERR is not None:
+        print('E_DEP_MISSING: 缺少 python-docx，请运行 pip install python-docx（原错误：%s）' % _DOCX_ERR, file=sys.stderr)
+        return ERR_EXIT['E_DEP_MISSING']
+
+    OUT = args.out
+    try:
+        _stage = 'cases'
+        cases = CASES
+        if args.cases:
+            cp = Path(args.cases)
+            if not cp.is_file():
+                cp = HERE / cp.name
+            with open(cp, encoding='utf-8') as f:
+                cases = json.load(f)
+            if not isinstance(cases, list) or not cases:
+                raise ValueError('cases.json 须为非空数组')
+
+        _stage = 'src'
+        paragraphs = read_source_paragraphs(args.src)
+        _stage = 'out'
+        counts, located, total = build(paragraphs, len(paragraphs), cases, submit=args.submit)
+    except (PackageNotFoundError, FileNotFoundError) as e:
+        if _stage == 'out':
+            print('E_OUT_LOCKED: 输出路径不可写：%s' % e, file=sys.stderr)
+            return ERR_EXIT['E_OUT_LOCKED']
+        print('E_SRC_NOT_FOUND: %s' % e, file=sys.stderr)
+        return ERR_EXIT['E_SRC_NOT_FOUND']
+    except (PermissionError, OSError) as e:
+        print('E_OUT_LOCKED: 输出路径不可写或被占用，请关闭已打开的 Word 或换 --out 路径：%s' % e, file=sys.stderr)
+        return ERR_EXIT['E_OUT_LOCKED']
+    except LookupError as e:
+        print('E_KEY_NOT_FOUND: %s' % e, file=sys.stderr)
+        return ERR_EXIT['E_KEY_NOT_FOUND']
+    except (ValueError, json.JSONDecodeError, KeyError) as e:
+        print('E_CASE_FILE: 案例数据文件有误：%s' % e, file=sys.stderr)
+        return ERR_EXIT['E_CASE_FILE']
+
     print('已生成：', OUT)
     print('\n各案例单段正文字数（要求≤500字）：')
     for no, n in counts.items():
         flag = 'OK' if n <= 500 else '!! 超字数'
         print(f'  {no}: {n} 字  {flag}')
-    print('\n原文出处定位：')
+    print('\n原文出处定位（源稿共 %d 个候选案例）：' % total)
     for no, (case_no, start) in located.items():
         print(f'  {no} -> 原文稿第{case_no}个案例（起句：{start}…）')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

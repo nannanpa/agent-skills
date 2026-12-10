@@ -10,18 +10,19 @@ def load_summary(path):
     """汇总文件支持两种格式：① '源文件名 | 条目数' ② 纯 markdown 列表（按源文件分组）。"""
     counts = {}
     for line in Path(path).read_text(encoding='utf-8', errors='ignore').splitlines():
-        m = re.match(r'^\s*(?:[-*]\s*)?(.+?)\s*\|\s*(\d+)\s*$', line)
+        # 兼容两种汇总格式：'名称 | 数' 与 markdown 表格 '| 名称 | 数 |'
+        m = re.match(r'^\s*\|?\s*(?:[-*]\s*)?(.+?)\s*\|\s*(\d+)\s*\|?\s*$', line)
         if m:
             counts[m.group(1).strip()] = int(m.group(2))
     return counts
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description='逐项验产（私用版）')
     ap.add_argument('middle', help='中间目录（extract_all.py 产出）')
     ap.add_argument('summary', help='汇总表文件')
     ap.add_argument('--out', help='验产表输出路径（默认打印到 stdout）')
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     mid = Path(args.middle)
     if not mid.is_dir():
@@ -43,7 +44,8 @@ def main():
                 if m:
                     src = m.group(1).strip()
                     break
-            n_extract = sum(1 for line in text if re.match(r'^\[(P\d+|T\d+R\d+|页\d+|L\d+)\]', line))
+            # T 后允许 sheet 名（中文/字母/数字/下划线），兼容 docx 表格 [T1R1] 与 xlsx [T{sheet}R{row}]
+            n_extract = sum(1 for line in text if re.match(r'^\[(P\d+|T[^\]]+R\d+|页\d+|L\d+)\]', line))
             if not src:
                 src = f.stem
             n_sum = summary.get(src)
