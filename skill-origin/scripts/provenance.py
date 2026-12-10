@@ -23,7 +23,7 @@ sys.path.insert(0, str(HERE))
 import common  # noqa: E402  v1.2.2：统一错误码 / 跨平台目录发现 / 可配置规则
 
 API = "https://api.github.com/repos/{}"
-USER_AGENT = "skill-origin/1.2.2"
+USER_AGENT = common.user_agent()  # 2026-12-10：改读 SKILL.md frontmatter version，不再手写版本号
 
 # v1.2.2：默认扫描根改为跨平台自动发现（不再硬绑 ~/.workbuddy/skills 一个落点）。
 # 探测顺序见 common._candidate_dirs；可用环境变量 SKILL_ORIGIN_SKILLS_DIR / SKILLS_DIR 固定。

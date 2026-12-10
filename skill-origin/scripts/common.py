@@ -17,6 +17,7 @@ v1.2.2 新增。三个入口（provenance.py / praccheck.py / origin.py）共用
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -245,3 +246,35 @@ _CONFIDENCE_MAP = {
 def confidence_of(tier):
     """按档位给出置信度档（高/中/低），未知档位一律记「低」（保守）。"""
     return _CONFIDENCE_MAP.get(tier, "低")
+
+
+# ── 版本串：从 SKILL.md frontmatter 读，不在代码里手写 ───────────────────────
+# 2026-12-10 记：v1.3.1 发布时发现两处 HTTP User-Agent 仍写死 `skill-origin/1.2.2`——
+# 跟版靠人记必忘，故改为运行时读 frontmatter；读不到用 `dev`，绝不冒充具体版本。
+def read_skill_version(skill_dir=None):
+    """读 SKILL.md frontmatter 的 version 字段；读不到返回 None。
+
+    只认文件开头首个 --- 区块（正文里出现 version: 字样不算），与
+    provenance.detect_agent_created 的取值口径一致。
+    """
+    base = Path(skill_dir) if skill_dir is not None else Path(__file__).resolve().parent.parent
+    f = Path(base) / "SKILL.md"
+    try:
+        text = f.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return None
+    if not text.startswith("---"):
+        return None
+    end = text.find("\n---", 3)
+    if end < 0:
+        return None
+    m = re.search(r"^version:[ \t]*['\"]?([0-9][0-9A-Za-z.\-+]*)", text[:end], re.M)
+    return m.group(1) if m else None
+
+
+def user_agent(app="skill-origin", skill_dir=None):
+    """HTTP User-Agent：应用名 + 运行时读到的版本，形如 `skill-origin/1.3.1`。
+
+    版本不写死，升级不用改代码；读不到版本时用 `<app>/dev` 明示未知。
+    """
+    return "%s/%s" % (app, read_skill_version(skill_dir) or "dev")

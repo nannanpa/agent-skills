@@ -42,7 +42,7 @@ def network_available(timeout=8):
     try:
         req = urllib.request.Request(
             "https://api.github.com",
-            headers={"User-Agent": "skill-origin/1.2.2"})
+            headers={"User-Agent": common.user_agent()})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             _NET_CACHE = (r.status == 200, "", "")
     except urllib.error.HTTPError as e:

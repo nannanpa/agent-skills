@@ -10,12 +10,14 @@
   F. 判定规则可外部配置
   G. 置信度标注映射
   H. 样例执行期外网阻断（零网络承诺的强隔离）
+  I. 版本串取自 SKILL.md frontmatter，代码里不留硬编码版本（2026-12-10 加）
 """
 from __future__ import annotations
 
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import urllib.error
@@ -229,6 +231,48 @@ def test_no_exec_skips_sample_execution():
         res = pq.example_run(d, [scripts / "demo.py"], exec_ok=False)
         assert res["status"] == "skipped", f"应跳过执行，实得 {res['status']}"
         assert res["bytes"] == 0, "跳过时不应有产出字节"
+
+
+# ── I. 版本串取自 frontmatter，代码里不留硬编码版本 ────────────────────────
+def test_read_skill_version_equals_declared():
+    """USER_AGENT 的版本必须与 SKILL.md frontmatter 一字不差。"""
+    root = Path(__file__).resolve().parent.parent
+    text = (root / "SKILL.md").read_text(encoding="utf-8")
+    m = re.search(r"^version:[ \t]*(\S+)", text, re.M)
+    assert m, "SKILL.md frontmatter 应有 version 字段"
+    declared = m.group(1).strip("'\"")
+    got = common.read_skill_version()
+    assert got == declared, f"读到 {got!r} ≠ 声明 {declared!r}"
+    assert re.match(r"^\d+\.\d+", got), f"版本形态异常：{got!r}"
+
+
+def test_read_skill_version_only_frontmatter():
+    """正文里的 version: 不得被当版本（只认首个 --- 区块）。"""
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "SKILL.md"
+        p.write_text("---\nname: x\n---\n\n版本说明：\nversion: 9.9.9\n", encoding="utf-8")
+        assert common.read_skill_version(d) is None, "frontmatter 无 version 时应返回 None，不能读到正文"
+        p.write_text("---\nversion: '1.2.3'\n---\n", encoding="utf-8")
+        assert common.read_skill_version(d) == "1.2.3", "应去掉引号后返回 1.2.3"
+
+
+def test_read_skill_version_missing_returns_none():
+    """目录没有 SKILL.md 时不抛异常，返回 None；UA 退回 dev。"""
+    with tempfile.TemporaryDirectory() as d:
+        assert common.read_skill_version(d) is None
+        assert common.user_agent(skill_dir=d) == "skill-origin/dev"
+
+
+def test_user_agent_has_no_hardcoded_version():
+    """UA 形如 skill-origin/<frontmatter version>，且源码里不得残留写死版本。"""
+    ua = common.user_agent()
+    assert ua.startswith("skill-origin/"), f"UA 形态异常：{ua}"
+    assert ua == "skill-origin/" + (common.read_skill_version() or "dev"), ua
+    assert ua != "skill-origin/1.2.2", "UA 仍是旧的写死版本 1.2.2"
+    here = Path(__file__).resolve().parent
+    for name in ("provenance.py", "origin.py"):
+        src = (here / name).read_text(encoding="utf-8")
+        assert "skill-origin/1." not in src, f"{name} 里仍写死 UA 版本串（应走 common.user_agent()）"
 
 
 def main():
