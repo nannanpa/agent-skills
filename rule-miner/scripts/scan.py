@@ -209,14 +209,22 @@ def asset_hint(rel: str, head: str = "") -> tuple:
 def matched_kw(rel: str, head_buf: str = "") -> list:
     """从文件名＋候选正文首段提取命中关键词，供 --kb 交叉核验与分级。
     仅凭文件名会漏掉"正文命中但文件名无关键词"的候选（恒判 NEW 的假净增）；
-    head_buf 为调用方已流式读出的首段，不额外读文件、不突破 4MB 上限。"""
+    head_buf 为调用方已流式读出的首段，不额外读文件、不突破 4MB 上限。
+
+    截断口径（2026-12-10 修，静默截断）：原实现只扫 head_buf[:2048]，而 head_buf
+    是「前 HEAD_LINES 行拼起来的」，长度随行长浮动、常远超 2048——超出的部分被
+    无声丢掉。2026-12-10 实测坐实：关键词落在第 2400 字时返回 []，判成「正文无关键词」。
+    更糟的是同一份 head_buf，asset_hint() 用全长、本函数只用 2048，两个函数看到的
+    内容不一致，会出现「按内容判进候选、却提不出关键词」的错配。
+    现改为扫全长——head_buf 本已由调用方按行截断，是完整行、不存在切在词中间的问题；
+    真正的截断（文件超 HEAD_LINES）由 run_scan 汇总告警，不再静默。"""
     base = os.path.basename(rel).replace(".md", "")
     hits = set()
     for pat in list(ASSET_TYPES.values()) + [RULE_KW]:
         for m in re.findall(pat, base):
             hits.add(m)
         if head_buf:
-            for m in re.findall(pat, head_buf[:2048]):
+            for m in re.findall(pat, head_buf):
                 hits.add(m)
     return sorted(hits)
 
@@ -350,7 +358,8 @@ def _load_progress(path: str) -> dict:
 
 
 def _save_progress(path: str, *, root, files, all_dist, all_count,
-                   skipped_excluded, skipped_large, skipped_timeout, processed) -> None:
+                   skipped_excluded, skipped_large, skipped_timeout, processed,
+                   head_trunc=0) -> None:
     state = {
         "version": _VERSION,
         "root": root,
@@ -361,6 +370,7 @@ def _save_progress(path: str, *, root, files, all_dist, all_count,
         "skipped_excluded": skipped_excluded,
         "skipped_large": skipped_large,
         "skipped_timeout": skipped_timeout,
+        "head_trunc": head_trunc,
         "candidates": [list(c) for c in files],
     }
     try:
@@ -519,6 +529,7 @@ def main() -> None:
         skipped_excluded = resume_state.get("skipped_excluded", 0)
         skipped_large = resume_state.get("skipped_large", 0)
         skipped_timeout = resume_state.get("skipped_timeout", 0)
+        head_trunc = resume_state.get("head_trunc", 0)
         processed = set(resume_state.get("processed", []))
         if resumed:
             print(f"↻ 已从进度文件续扫：已处理 {len(processed)} 个文件，继续未完成部分。",
@@ -530,6 +541,7 @@ def main() -> None:
         skipped_excluded = 0  # 被 should_skip 排除的文件数（噪声目录/文件）
         skipped_large = 0   # 超 MAX_FILE_BYTES 跳过的文件数
         skipped_timeout = 0  # 超 --timeout 跳过的文件数（A2）
+        head_trunc = 0      # 内容指纹只覆盖前 HEAD_LINES 行、后面没被扫到的候选数
 
     skipped_dirs = []   # 权限/占用不可读的目录
     kb_err = False      # 知识库加载/核验是否失败（统一置位，不冒充 NEW）
@@ -578,6 +590,8 @@ def main() -> None:
                 atype, provenance = asset_hint(rel, head_buf)
                 if not atype:
                     continue  # 非候选，跳过
+                if lines > HEAD_LINES:
+                    head_trunc += 1  # 指纹只覆盖前 HEAD_LINES 行，后面的正文没参与关键词提取
                 if kb_dirs:
                     if kb_err:
                         status, snippet, source, grade = "KB_ERR", "", "", ""
@@ -594,7 +608,7 @@ def main() -> None:
             _save_progress(args.progress, root=root, files=files, all_dist=all_dist,
                            all_count=all_count, skipped_excluded=skipped_excluded,
                            skipped_large=skipped_large, skipped_timeout=skipped_timeout,
-                           processed=processed)
+                           processed=processed, head_trunc=head_trunc)
         sys.exit(130)
 
     # P0-4：逐目录权限告警（不静默漏扫）
@@ -604,6 +618,10 @@ def main() -> None:
     if kb_err:
         print("⚠️ 知识库交叉核验失败（目录不可读/读取异常），相关候选标 KB_ERR，未冒充 NEW。",
               file=sys.stderr)
+    if head_trunc:
+        print(f"ℹ️ 有 {head_trunc} 个候选的文件超过 {HEAD_LINES} 行：内容指纹与关键词只覆盖前 "
+              f"{HEAD_LINES} 行，其后的正文未参与判定。若这些文件确需全文判定，请单独核验；"
+              f"本条不是错误，是覆盖范围的如实交代。", file=sys.stderr)
 
     # 候选分布（仅候选，按顶层目录）
     dist = Counter(r.split("/")[0] if "/" in r else "(根目录)" for r, *_ in files)
@@ -693,7 +711,7 @@ def main() -> None:
         _save_progress(args.progress, root=root, files=files, all_dist=all_dist,
                        all_count=all_count, skipped_excluded=skipped_excluded,
                        skipped_large=skipped_large, skipped_timeout=skipped_timeout,
-                       processed=processed)
+                       processed=processed, head_trunc=head_trunc)
 
 
 if __name__ == "__main__":

@@ -136,7 +136,7 @@ def render(res: dict) -> str:
     if conflicts:
         L += ["", "冲突待裁（冲突项未装配、不占号）："]
         for c in conflicts:
-            L.append(f"  - {c['text'][:50]} ｜命中原文：{c['hit'][:60]}")
+            L.append(f"  - {c['text'][:50]} ｜命中原文：" + _build.clip_display(c['hit'], 60))
     if deferred:
         L += ["", "缓议待裁（状态闸门拦下、未装配、不占号）："]
         for d in deferred:
@@ -234,12 +234,13 @@ def main() -> None:
         print(f"\n交付包已写入 {a.out}（{a.out.stat().st_size} B）", file=sys.stderr)
 
     if a.apply:
+        # 单一真源：末段原子闸由 build.apply_gate 统一实现（2026-12-10）。
+        # 此前两入口各写一遍，build 只拦 conflicts 漏掉 rejected，
+        # 与文档"拒绝项存在一条不写"相悖；此处改为调用同一函数。
         b = res["build"]
-        if b["conflicts"] or b["rejected"]:
-            print(f"[停] {len(b['conflicts'])} 条冲突、{len(b['rejected'])} 条拒绝，未落盘任何条目", file=sys.stderr)
-            sys.exit(5)
-        _build.apply(b, a.sink)
-        print(f"\n已落盘 {len(b['rows'])} 条 → {a.sink}（{a.sink.stat().st_size} B）", file=sys.stderr)
+        rc = _build.apply_gate(b, a.sink, out_stream=sys.stderr)
+        if rc:
+            sys.exit(rc)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ rule-miner 3.0 的第三个机读入口（与 scan.py 挖掘、audit.py 体检�
   python3 build.py --selftest
 """
 import argparse
+import io
 import json
 import os
 import re
@@ -59,6 +60,9 @@ STATUS_PENDING = {"pending", "缓议", "待裁", "deferred"}
 STATUS_ALL = STATUS_APPROVED | STATUS_PENDING
 NUMBER_RE = re.compile(r"^(\d+)\.\s", re.M)
 SENSITIVE_RE = re.compile(r"(身份证|银行卡|口令|密码|密钥|API[_ -]?KEY)", re.I)
+# md 列表行的理由分隔符（2026-12-10 A 案）：`[类型] 正文 ｜理由：…`
+# reason 是五必填字段之一，写死空串会让 md 列表必被 check_gate 拒装。
+REASON_SEP = "｜理由："
 
 # 查重近似阈值（真源：rule-miner audit.py J≥0.28 / R≥0.45 列候选）
 JACCARD_HIT = 0.28
@@ -95,16 +99,24 @@ def load_candidates(path: Path) -> list:
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        # md 列表退路：每行一条，方括号标类型
+        # md 列表退路：每行一条 `[类型] 正文 ｜理由：…`
+        # 2026-12-10 A 案：reason 不再写死空串——行内解析理由。
+        # 缺理由时仍留空、由 check_gate 明确报"缺字段：reason"，
+        # 而不是让整条 md 输入静默必被拒（评测 accuracy/usability 点名）。
         data = []
         for line in raw.splitlines():
             line = line.strip().lstrip("-* ")
             if not line or line.startswith("#"):
                 continue
-            m = re.match(r"^\[([^\]]+)\]\s*(.*)$", line)
-            data.append({"text": m.group(2) if m else line,
+            reason = ""
+            body = line
+            if REASON_SEP in body:
+                body, reason = body.split(REASON_SEP, 1)
+                body, reason = body.strip(), reason.strip()
+            m = re.match(r"^\[([^\]]+)\]\s*(.*)$", body)
+            data.append({"text": m.group(2) if m else body,
                          "type": m.group(1) if m else "决策判据",
-                         "reason": "", "source": str(path.name), "date": str(date.today())})
+                         "reason": reason, "source": str(path.name), "date": str(date.today())})
     if isinstance(data, dict):
         data = data.get("candidates", [])
     return data
@@ -178,18 +190,26 @@ def content_coverage(text: str, line: str) -> float:
 
 
 def classify_item(item: dict, corpus: list) -> dict:
-    """机械三态初判；语义终判必须人工。"""
+    """机械三态初判；语义终判必须人工。
+
+    2026-12-10 修静默截断：原实现 `hit = line[:160]` 同时喂给报表显示**和**
+    `content_coverage()` 判定。命中行超 160 字、实质重合落在 160 字之后时，
+    覆盖率由 1.0 塌到 0.0 → 闸门由过变不过 → 真重复被判 NEW（假净增）。
+    现分两路：`hit_src` 原文供一切判定，`hit` 截 160 只用于显示。
+    """
     if not corpus:
-        return {"state": "KB_ERR", "score": 0.0, "hit": "", "note": "查重基准不可读，结论待复核"}
+        return {"state": "KB_ERR", "score": 0.0, "hit": "", "hit_src": "",
+                "note": "查重基准不可读，结论待复核"}
     text = item.get("text", "")
-    best, hit = 0.0, ""
+    best, hit_src = 0.0, ""
     for line in corpus:
         score = best_window_score(text, line)
         if score > best:
-            best, hit = score, line[:160]
+            best, hit_src = score, line
+    hit = hit_src[:160]
     rough = (best >= SEQ_HIT or best >= JACCARD_HIT + 0.17 or best >= JACCARD_HIT)
     # 内容闸门：片段重合须落在实质内容词上，否则是虚词偶合的假命中
-    if rough and content_coverage(text, hit) < CONTENT_HIT_MIN:
+    if rough and content_coverage(text, hit_src) < CONTENT_HIT_MIN:
         return {"state": "NEW", "score": round(best, 3), "hit": hit,
                 "note": "片段分达标但内容覆盖率不足，判 NEW 待人工复核"}
     state = "KB_HIT" if rough else "NEW"
@@ -258,7 +278,8 @@ def build(candidates: list, sink: Path, corpus: list, corpus_state: str) -> dict
             rejected.append({"text": item.get("text", "")[:60], "reasons": ["查重未核验"]})
             continue
         if tri["state"] == "KB_HIT":
-            if SENSITIVE_RE.search(tri["hit"]):
+            # 敏感词判定同样用原文（截断位之后出现"密码/身份证"原会被漏判）
+            if SENSITIVE_RE.search(tri.get("hit_src") or tri["hit"]):
                 conflicts.append({"text": item["text"], "hit": tri["hit"],
                                   "level": "高", "state": "冲突"})
             else:
@@ -272,6 +293,11 @@ def build(candidates: list, sink: Path, corpus: list, corpus_state: str) -> dict
             "sink": str(sink), "target_no": n}
 
 
+def clip_display(text: str, n: int) -> str:
+    """显示截断须留痕：切了就加省略号，别让读者以为原文只有这么长。"""
+    return text if len(text) <= n else text[:n] + "…"
+
+
 def render_report(res: dict) -> str:
     out = [f"将装配 {len(res['rows'])} 条规则：",
            f"  · {len(res['rows'])} 条 NEW       → 将并入【{res['sink']}】（编号至 {res['target_no']}）",
@@ -282,9 +308,9 @@ def render_report(res: dict) -> str:
     for d in res.get("deferred", []):
         out.append(f"    - 缓议[{d['status']}]：{d['text'][:60]} ｜理由：{d['reason'][:40]}")
     for s in res["skipped"]:
-        out.append(f"    - KB_HIT {s['score']}：{s['text'][:50]} ｜命中：{s['hit'][:60]}")
+        out.append(f"    - KB_HIT {s['score']}：{s['text'][:50]} ｜命中：" + clip_display(s['hit'], 60))
     for c in res["conflicts"]:
-        out.append(f"    - 冲突[{c['level']}]：{c['text'][:50]} ｜原文：{c['hit'][:60]}")
+        out.append(f"    - 冲突[{c['level']}]：{c['text'][:50]} ｜原文：" + clip_display(c['hit'], 60))
     for r in res["rejected"]:
         out.append(f"    - 拒绝：{r['text']} ｜{'；'.join(r['reasons'])}")
     for row in res["rows"]:
@@ -293,14 +319,38 @@ def render_report(res: dict) -> str:
     return "\n".join(out)
 
 
-def apply(res: dict, sink: Path) -> None:
-    """落盘：只追加，不覆盖、不删母本。"""
+def apply(res: dict, sink: Path) -> int:
+    """落盘：只追加，不覆盖、不删母本。返回实际写入条数（0 表示零落盘）。"""
     if not res["rows"]:
-        return
+        return 0
     sink.parent.mkdir(parents=True, exist_ok=True)
     with sink.open("a", encoding="utf-8") as f:
         for row in res["rows"]:
             f.write(row["text"] + "\n")
+    return len(res["rows"])
+
+
+def apply_gate(res: dict, sink: Path, out_stream=None) -> int:
+    """--apply 末段原子闸：冲突或拒绝项存在则一条不写、返回 5；
+    零条目则如实报告零落盘、不 stat 尚不存在的文件。
+
+    2026-12-10 抽出为公共函数——build.py 与 deliver.py 曾各写一遍，
+    build 只拦 conflicts 漏掉 rejected，deliver 拦全，同源漂移即评测点名的
+    "文档承诺一条不写、实现只拦一半"。单一真源后两入口行为一致。
+    """
+    out = out_stream if out_stream is not None else sys.stdout
+    n_conf, n_rej = len(res["conflicts"]), len(res["rejected"])
+    if n_conf or n_rej:
+        sys.stderr.write(
+            f"[停] 有 {n_conf} 条冲突、{n_rej} 条拒绝项未处置，未落盘任何条目（exit 5）\n")
+        return 5
+    written = apply(res, sink)
+    if written:
+        size = sink.stat().st_size if sink.exists() else 0
+        out.write(f"\n已落盘 {written} 条 → {sink}（{size} B）\n")
+    else:
+        out.write("\n本次零落盘：无可装配条目\n")
+    return 0
 
 
 def _selftest() -> int:
@@ -419,7 +469,79 @@ def _selftest() -> int:
         f"非法状态未拒绝：{res9}"
     print("[9] 状态闸门 PASS（pending 拦下 / approved 装配 / 非法状态拒绝）")
 
-    print("ALL PASS — 9 组反查两条同报齐")
+    # 10) 静默截断：命中行超 160 字、实质重合落在 160 字之后（2026-12-10 全盘排查）
+    #     覆盖率的判据是"候选的实质内容在命中行里出现多少"，与显示用的 160 字无关。
+    #     双向同报：①旧路径（截断值）覆盖率 0.0，即若用它判定必误判 NEW——证明缺陷真实存在；
+    #              ②新路径（原文）覆盖率 1.0 且判 KB_HIT——证明修复生效；
+    #              ③无关候选仍判 NEW（[8] 与 [7] 已覆盖，此处不再重复）。
+    long_filler = ("第一段说明经费来源与执行进度，第二段说明人员编制与岗位职责，第三段说明资产台账"
+                   "与固定资产盘点安排，第四段说明信息化建设与运维保障节奏，第五段说明对外交流与"
+                   "协作事项的推进情况，第六段说明档案管理与保密要求，第七段说明车辆调度与后勤"
+                   "服务的响应时效，第八段说明会议组织与接待标准的执行情况，第九段说明学生资助"
+                   "政策与勤工助学岗位的设置流程，第十段说明教学运行与考务安排的衔接方式。")
+    dup_text = "采购文件的资格条件与评审因素不得同时设置"
+    long_hit_line = long_filler + dup_text + "以上为本次核查结论。"
+    assert len(long_hit_line) > 160 and long_hit_line.index(dup_text) > 160
+    tri5 = classify_item(dict(base, text=dup_text), [long_hit_line])
+    cov_trunc = content_coverage(dup_text, long_hit_line[:160])
+    cov_full = content_coverage(dup_text, long_hit_line)
+    assert cov_trunc == 0.0 and cov_full == 1.0, \
+        f"样本未构成复现条件：trunc={cov_trunc:.2f} full={cov_full:.2f}"
+    assert tri5["state"] == "KB_HIT", f"长行命中位在 160 之后仍判 NEW（假净增）：{tri5}"
+    assert len(tri5["hit"]) == 160, "显示值应为 160 字截断"
+    print(f"[10] 长行截断不误判 PASS（score={tri5['score']}, "
+          f"coverage 截断={cov_trunc:.2f}→原文={cov_full:.2f}, state=KB_HIT）")
+
+    # 11) md 列表行内理由解析（2026-12-10 评测 accuracy/usability 点名）
+    #     被测对象：`[类型] 正文 ｜理由：…` 应解析出 reason、可被装配；
+    #     反例：不带理由的 md 行仍缺 reason → 必被拒（不能静默放行）。
+    md_file = tmp / "cand.md"
+    md_file.write_text(
+        "# 候选\n[决策判据] 采购文件的资格条件与评审因素不得同时设置 ｜理由：三场合独立重现\n",
+        encoding="utf-8")
+    md_cands = load_candidates(md_file)
+    assert len(md_cands) == 1 and md_cands[0]["reason"] == "三场合独立重现", \
+        f"md 行内理由未解析：{md_cands}"
+    assert md_cands[0]["type"] == "决策判据", f"md 类型未解析：{md_cands}"
+    md_sink = tmp / "md_sink.md"
+    md_corpus = ["无关基准行用于让查重核验通过但不命中候选内容"]
+    rmd = build(md_cands, md_sink, md_corpus, "OK")
+    assert len(rmd["rows"]) == 1, f"带理由的 md 候选未装配：{rmd}"
+    no_reason_md = tmp / "noreason.md"
+    no_reason_md.write_text("[决策判据] 另一条没有理由的规则说明内容足够长\n", encoding="utf-8")
+    assert not build(load_candidates(no_reason_md), md_sink, md_corpus, "OK")["rows"], \
+        "无理由的 md 行竟被装配"
+    print("[11] md 行内理由 PASS（带理由装配 / 无理由必拒）")
+
+    # 12) 原子闸：拒绝项存在时一条不写（2026-12-10 评测 accuracy/usability）
+    #     被测对象：只有 NEW 时正常落盘；
+    #     反例：混一条 sensitive（rejected）时整批不写、exit 5。
+    gate_sink = tmp / "gate_sink.md"
+    clean = build([dict(base, text="干净条目内容足够长能通过内容闸门校验")],
+                  gate_sink, ["无关基准行用于让查重核验通过但不命中候选内容"], "OK")
+    buf = io.StringIO()
+    assert apply_gate(clean, gate_sink, buf) == 0 and gate_sink.exists(), "干净批未落盘"
+    mixed = build([dict(base, text="口令写在配置文件里"),
+                   dict(base, text="另一条干净条目内容足够长能通过内容闸门校验")],
+                  gate_sink, ["无关基准行用于让查重核验通过但不命中候选内容"], "OK")
+    assert mixed["rejected"], "敏感样本未被拒，样本失效"
+    before = gate_sink.read_text(encoding="utf-8")
+    rc = apply_gate(mixed, gate_sink, io.StringIO())
+    assert rc == 5 and gate_sink.read_text(encoding="utf-8") == before, \
+        "拒绝项存在时仍写了落点（非原子）"
+    print("[12] 原子闸 PASS（干净落盘 / 拒绝项在整批不写 exit5）")
+
+    # 13) 零条目 --apply 不崩（2026-12-10 评测 errorHandling/stability）
+    #     被测对象：零条目时 apply_gate 返回 0 且报告"零落盘"，不 stat 不存在文件。
+    zero_sink = tmp / "never_created.md"
+    zero_res = {"rows": [], "skipped": [], "conflicts": [], "rejected": [], "deferred": []}
+    buf2 = io.StringIO()
+    assert apply_gate(zero_res, zero_sink, buf2) == 0, "零条目却报错"
+    assert not zero_sink.exists(), "零条目不该创建落点文件"
+    assert "零落盘" in buf2.getvalue(), "零条目未如实报告"
+    print("[13] 零条目 apply PASS（exit 0 / 不建文件 / 如实报零落盘）")
+
+    print("ALL PASS — 13 组反查两条同报齐")
     return 0
 
 
@@ -456,11 +578,7 @@ def main() -> None:
         a.out.write_text(report, encoding="utf-8")
     print(report)
     if a.apply:
-        for c in res["conflicts"]:
-            print(f"[停] 有 {len(res['conflicts'])} 条冲突待裁决，未落盘任何条目", file=sys.stderr)
-            sys.exit(5)
-        apply(res, a.sink)
-        print(f"\n已落盘 {len(res['rows'])} 条 → {a.sink}（{a.sink.stat().st_size} B）")
+        sys.exit(apply_gate(res, a.sink))
 
 
 if __name__ == "__main__":
