@@ -1,9 +1,9 @@
 ---
 name: skill-origin
-description: 技能溯源核验 + 实用度核查——双维度判断已安装技能「正不正宗」与「实不实用」，每条结论附置信度（高/中/低）以区分证据强度。正宗度：原创度/官方首发/行业权威版本，经 _skillhub_meta.json + GitHub 公开数据四级判定出换源建议（厂商官方优先于星数；限流/断网一律不判无背书，断网时本地可判项照给）；实用度：装后核查好不好使、值不值得留（结构齐备/三件套/描述诚实/运行风险/需求匹配/实跑验证），纯本地零网络。默认扫描根跨平台自动发现，判定阈值与名单可用 config/rules.json 外部配置。与官方 skills-sec-audit 互补：sec-audit 管安全，本技能管正宗+实用。触发词：技能溯源、核验技能、正版、原创度、查来源、权威吗、技能好不好使、值不值得留、装后核查、技能质量。
+description: 技能溯源核验 + 实用度核查——双维度判断已安装技能「正不正宗」与「实不实用」，每条结论附置信度（高/中/低）以区分证据强度。正宗度：原创度/官方首发/行业权威版本，经 _skillhub_meta.json + GitHub 公开数据四级判定出换源建议（厂商官方优先于星数；限流/断网一律不判无背书，断网时本地可判项照给）；实用度：装后核查好不好使、值不值得留（结构齐备/三件套/描述诚实/运行风险/需求匹配/实跑验证），纯本地零网络。默认扫描根跨平台自动发现，判定阈值与名单可用 config/rules.json 外部配置。与官方 skills-sec-audit 互补：sec-audit 管安全，本技能管正宗+实用+上游更新。上游更新：读台账基线 commit 走 GitHub compare，出待吸收提交与是否触及本地改造点。触发词：技能溯源、核验技能、正版、原创度、查来源、权威吗、技能好不好使、值不值得留、装后核查、技能质量。
 slug: skill-origin
 displayName: 技能溯源核验
-version: 1.2.2
+version: 1.3.1
 summary: 双维度核验已安装技能：正宗度（原创/首发/权威版本，四级判定+置信度+换源建议）+ 实用度（装后核查好不好使，纯本地零网络）。纯 Python 标准库，零依赖、零配置、开箱即用；断网时本地可判项照给
 license: MIT
 tags:
@@ -168,6 +168,43 @@ python3 scripts/origin.py all --no-network               # 离线：只跑实用
 - **综合建议**：✅ 可放心用
 ```
 
+## 上游更新核验 upstream.py（v1.3.0 新增，回答“上游动没动、碰没碰到我改的地方”）
+
+前三部分回答“从哪来、正不正宗、好不好使”，都是**时点判断**。本部分是唯一回答**时间问题**的——上游自本地基线以来有没有新提交、改了哪些文件、有没有落到本地改过的地方。
+
+**为什么 provenance.py 的“新鲜度”顶不了这一层**（2026-11-30 实测）：它的判据是 `pushed_at > installedAt`，而 `installedAt` 只存在于 `_skillhub_meta.json`。本机 70 个技能中带该字段的 **0 份**，全量报告里“晚于本地安装”命中 **0 次**——这条判据在本机从未真正执行过。它只会对带台账的技能追加一句静态提示“走 UPSTREAM-MERGE 三方合并”，不读基线、不比对。
+
+```bash
+python3 scripts/upstream.py all                  # 全量（只对带 UPSTREAM-MERGE.md 的技能出结论）
+python3 scripts/upstream.py book-to-skill        # 单个
+python3 scripts/upstream.py all --dir ~/my-skills
+python3 scripts/upstream.py all --include-no-ledger   # 无台账的也粗查（本地预筛 GitHub 链接，命中才发 API）
+python3 scripts/upstream.py all --json           # 机读
+```
+
+**加 `--include-no-ledger` 才会覆盖无台账技能**（本机 70 个里 63 个）。它先读本地 SKILL.md 找 GitHub 链接，只有命中的才发 API，避免 63 次调用撞限流；命中的判「有上游·缺基线」，只报上游最近推送日，判不出待吸收范围。同一条链路还会顺手排除两类假上游：**自有分发仓**（正文写「脚本缺失→回仓库补齐」，或本机 ≥3 个技能同时指向它，如作者自己的 `agent-skills` 聚合仓）和**假仓库名**（commit 哈希、API 模板占位、站点子路径）。
+
+### 三级判据（哪级有数据用哪级，逐级降级）
+
+| 级 | 台账里有 | 方法 | 能得出 |
+|---|---|---|---|
+| ① | 基线 commit + 仓库全名 | `compare/{base}...{默认分支}` | ahead_by、变更文件逐项 +/−、**是否触及改造点**（最准） |
+| ② | 只有上次扫描时间 | `commits?since=`（大杂烩仓库按台账「上游结构」路径过滤） | 待吸收提交列表（准到提交，文件清单不逐个取，避限流） |
+| ③ | 只有仓库全名 | `repos` 取 `pushed_at` | 只能报“上游最后更新日”，判不出范围——建议补基线 |
+
+### 四个实测坑（都已内置处理）
+
+1. **基线取错条**：台账常同时记「安装基线」与「★当前基线（吸收后）」，compare 必须用后者。用前者会永远重复报同一批已吸收提交（实证：book-to-skill 已吸收 91 笔却仍报“待吸收 91 笔”）。
+2. **大杂烩仓库误报**：`mattpocock/skills` 是全仓库上百技能的合集，不按路径过滤会把无关技能提交算进来（实证：grill-me 误报 19 笔，`skills/productivity/grilling` 路径内实为 0 笔）。脚本从台账「上游结构」字段自动取路径；路径内 0 笔时会补一句“仓库整体另有 N 笔，均不落在本路径”。
+3. **App 型不能比仓库**：`comp-builder`（12-02 由 compositor-pitu 改名）类上游是第三方 App，破坏性变更在**版本发布**里而非 commit 主题里，脚本直接标“App 型·人工”，不硬比 commit。
+4. **`pushed_at` 是任意分支**：实证 book-to-skill 的 `pushed_at` 是 2026-11-29、而 compare 到默认分支为 0 笔——说明动的是其他分支（PR），master 未动。报告把两者分列并加脚注，**不拿 `pushed_at` 当“有待吸收”的证据**。
+
+### 口径红线
+
+- **限流 ≠ 无更新**：403/429 一律报「？API受限」，绝不判“上游无更新”；设 `GITHUB_TOKEN` 可提额。
+- **无台账 ≠ 无上游**：只有 7 个技能有台账，其余 63 个标“无台账”只说明**无从做提交级比对**，不说明它们没有上游。
+- **改完记得改基线**：吸收后必须把台账 `★当前基线` 改成新版 commit，否则下轮重复报（U3 第四步，见记忆分册·技能线与发布）。
+
 ## 常见问题（FAQ）
 
 - **批量核验时有没有进度提示？** 有——终端会逐行显示 `[2/8] 核验中: xxx …`（走 stderr，不混进报告表格）。核验要连 GitHub，技能多时耐心等它跑完。
@@ -181,6 +218,8 @@ python3 scripts/origin.py all --no-network               # 离线：只跑实用
 - **报错看不懂？** v1.2.2 起所有受控失败都带统一错误码，形如 `❌ [E_DIR_NOT_FOUND] 扫描目录不存在或不是目录：/path`。常见码：`E_DIR_NOT_FOUND`（目录不存在）、`E_DIR_UNREADABLE`（目录读不了）、`E_ARG_MISSING`（参数缺值）、`E_NET_UNREACHABLE`（网络不可达）、`E_NET_RATE_LIMITED`（限流）、`E_EXEC_TIMEOUT`（脚本超时）、`E_DEP_MISSING`（缺依赖）。
 - **想核验别的目录（比如自己另存的技能仓库）？** 用 `all --dir 目录路径`，任意含 SKILL.md 的目录都能扫。
 - **提示"目录下无 SKILL.md"**：传入的不是有效技能目录。技能的标志是根下有 SKILL.md。
+- **三个脚本该跑哪个？** 装之前→`provenance.py`（正不正宗）；装之后→`praccheck.py`（好不好使）；**有上游、要定期跟的→`upstream.py`（上游动没动）**。嫌麻烦跑 `origin.py`（只合并前两个，不含上游更新——它需要台账，不是所有技能都有）。
+- **upstream.py 报“无台账”的那些技能，是不是就没上游？** 不是。只是没 `UPSTREAM-MERGE.md` 可读基线，做不了提交级比对。想知道有没有上游，跑 `provenance.py <名称>` 看「上游仓库」列。两者合起来才完整：provenance 管“谁是上游”，upstream 管“上游动没动”。
 - **实用度核查需要联网吗？** 不需要——`praccheck.py` 纯本地读技能文件，零网络、零依赖，任何时候都能跑；只有查「正不正宗」时才用 `provenance.py`（联网查 GitHub）。样例脚本执行期会阻断外网（见下条）。
 - **实用档位和正宗档位什么关系？** 两个独立维度。一个技能可能「正宗但不好使」（官方出品却不匹配你的需求），也可能「好使但来路存疑」。装之后两个都过一遍最稳。
 - **`--need` 匹配度准吗？** 是字 bigram 重合的启发式，只作参考；它帮你在装之后先排除明显不匹配的技能，但最终是否匹配你的真实场景，仍由你判断。
@@ -261,4 +300,5 @@ python3 scripts/origin.py all --no-network               # 离线：只跑实用
 - 新技能安装后建议跑一次：`python3 scripts/provenance.py <名称>`；全量体检跑 `all`
 - 实用度核查（v1.1.0）：`python3 scripts/praccheck.py <名称>` 批量 `all`；新装的技能过一遍可排雷（纯本地、零网络；严格模式加 `--no-exec`）
 - 统一入口（v1.2.0）：`python3 scripts/origin.py <名称>` 一次出双维合并报告；全量 `all`，离线 `all --no-network`
-- 本技能为自建（2026-10-12 由实际溯源实战固化），无上游；v1.1.0 新增 scripts/praccheck.py（实用度核查），v1.2.0 新增 scripts/origin.py（统一入口），v1.2.2 新增 scripts/common.py（公共层）与 config/rules.json（可配置规则）；四者形成「正宗 + 实用 + 一站式入口 + 可配置」体系
+- 本技能为自建（2026-10-12 由实际溯源实战固化），无上游；v1.1.0 新增 scripts/praccheck.py（实用度核查），v1.2.0 新增 scripts/origin.py（统一入口），v1.2.2 新增 scripts/common.py（公共层）与 config/rules.json（可配置规则），v1.3.0 新增 scripts/upstream.py（上游更新核验）；v1.3.1 修该脚本两处静默截断（只读前 20000 字找仓库链接 → 全文），book-to-skill 实测由误取 `copilot/skills` 纠正为真上游 `virgiliojr94/book-to-skill`；五者形成「正宗 + 实用 + 上游更新 + 一站式入口 + 可配置」体系
+  - **upstream.py 依赖台账存在**：没有 `UPSTREAM-MERGE.md` 的技能它只能报“无台账”（本机 70 个技能中 7 个有）。这是设计取舍——提交级比对必须有基线 commit，不能猜。

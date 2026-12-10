@@ -56,7 +56,7 @@ python3 scripts/praccheck.py <名称> --need "需求"  # 附需求做匹配度�
 - v1.2.0 起加「统一入口 origin.py」：一条命令同时跑两维、出合并报告与综合建议，离线自动降级（本地可判项照给，上游档位标「？ 上游未查询」）；
 - v1.2.2 起加**置信度 + 可配置规则 + 跨平台扫描根 + 统一错误码 + 零网络强隔离**：每条结论标出证据强度；阈值与名单改由 `config/rules.json` 配置（不必改代码）；默认扫描根跨平台自动发现；所有受控失败带 `E_XXX` 错误码；样例执行期阻断外网并清除凭证（`--no-exec` 可彻底不执行）；限流识别覆盖 403/429 全部形态；厂商官方优先于星数；需求匹配从字面重合升级为三通道。
 - 与官方 **skills-sec-audit（安全审计）严格分工**：sec-audit 查恶意代码，本技能查血统正宗；
-- 核验依据三层交叉：安装元数据（`_skillhub_meta.json`）→ SKILL.md 声明（author/version）→ README 里的上游仓库 → GitHub API 实测（星数 / `fork` 字段 / `parent` 母仓 / `pushed_at` 新鲜度）；
+- 核验依据三层交叉：安装元数据（现统一为 `_meta.json`，含发布态＋安装态；脚本仍兼容旧名 `_skillhub_meta.json`）→ SKILL.md 声明（author/version）→ README 里的上游仓库 → GitHub API 实测（星数 / `fork` 字段 / `parent` 母仓 / `pushed_at` 新鲜度）；
 - **自建技能，无上游**（2026-10-12 由实际溯源实战固化，含一次"命名之争"——专业词 provenance 留在括号里，平实词 origin 占名位）。
 
 ## 适用范围
