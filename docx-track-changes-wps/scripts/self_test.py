@@ -29,10 +29,16 @@ G11 CLI 码位统一（1.2.3）：add_comment（缺 --phrase 退 1、成功退 0
 G12 批注部件合并保留（1.2.4）：文档自带批注时再追加批注，既有批注正文
    必须原样保留、id 不撞、comments.xml 关系只登记一条；--anchor 未命中
    必须报错；add_comment 非法段落号退 1 且不抛堆栈。
+H  读侧语义 + 双向还原校验（1.3.0 新增）：读带修订的 docx 必须按修订语义
+   抽取（w:ins 保留 / w:delText 丢弃），正则剥标签会把已被否决的旧稿当正文；
+   count_revisions() 非零即非干净稿；verify_roundtrip() 断言"拒绝全部修订后
+   与原稿逐字一致"，并用反例（正文被直接改乱、零修订标记、XML 仍合法）
+   夹测 —— 结构校验放行的情形，只有 roundtrip 能抓。
 跑通 = 全部断言通过。Windows WPS 首次使用前，另需人工完成 SKILL.md
 "适用环境与未验证声明"里的三步验收（打开/显示/接受拒绝修订）。
 """
 import os
+import re
 import sys
 import tempfile
 import zipfile
@@ -571,6 +577,56 @@ def main():
     assert rc.returncode == 1 and "Traceback" not in rc.stderr, \
         f"G12 非法段落号应退 1 且无堆栈: rc={rc.returncode} {rc.stderr[-200:]}"
     print("G12 批注合并保留: 2 条正文俱在、id 不撞、rel=1 | anchor 报错 | 非法段落号退 1")
+
+    # ── 场景 H（1.3.0 新增）：读侧语义 + 双向还原校验 ─────────────────
+    # 缺陷现象：读带修订的 docx 时用正则剥标签，会把 w:delText 里的删除文字
+    # 当正文留下 —— 等于把"已被否决的旧稿"读成最新版，结论整体反向。
+    # 本场景用正反例夹测：① 正例（拒绝修订后必须逐字回到原稿）
+    #                  ② 反例（正文被直接改乱、XML 仍合法 —— 结构校验放行，
+    #                     roundtrip 必须抓出来）
+    from docx_read import extract_text, count_revisions, verify_roundtrip
+
+    # H1 正例：造一份含插入修订的产物
+    docH, cntH, aH, dtH = open_for_revision(src12, a12, dt12)
+    apply(docH, cntH, aH, dtH, 0, "正文", "【H1插入】")
+    outH = os.path.join(tmpdir, "h1.docx")
+    docH.save(outH)
+
+    # 修订量统计：非零即说明不是干净稿
+    insH, delH, propH = count_revisions(outH)
+    assert insH > 0, f"H1 应有插入修订，实得 ins={insH}"
+
+    # 读侧两种语义必须给出不同结果
+    accH = extract_text(outH, accept_revisions=True)
+    rejH = extract_text(outH, accept_revisions=False)
+    assert "【H1插入】" in accH, "H1 接受修订后应含插入内容"
+    assert "【H1插入】" not in rejH, "H1 拒绝修订后不应含插入内容"
+
+    # H2 双向还原：拒绝全部修订后必须与原稿逐字一致
+    okH, repH = verify_roundtrip(outH, src12)
+    assert okH, f"H2 roundtrip 应通过: {repH}"
+
+    # H3 反例：绕过修订标记直接改乱正文（XML 仍合法、结构校验会放行）
+    #     —— roundtrip 必须抓到，退出码 2
+    zin = zipfile.ZipFile(src12)
+    items = {n: zin.read(n) for n in zin.namelist()}
+    zin.close()
+    xmlH = items["word/document.xml"].decode("utf8")
+    # 找一个正文 w:t 并改掉其文字（不写任何修订标记）
+    m = re.search(r"<w:t[^>]*>([^<]{2,})</w:t>", xmlH)
+    assert m, "H3 未找到可改的 w:t"
+    xmlH2 = xmlH[:m.start(1)] + "改动" + xmlH[m.end(1):]
+    items["word/document.xml"] = xmlH2.encode("utf8")
+    outH3 = os.path.join(tmpdir, "h3.docx")
+    with zipfile.ZipFile(outH3, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, d in items.items():
+            z.writestr(n, d)
+    # 该文件零修订标记 —— 正是结构校验完全放行、只有 roundtrip 能抓的情形
+    assert count_revisions(outH3) == (0, 0, 0), "H3 反例应零修订标记"
+    okH3, repH3 = verify_roundtrip(outH3, src12)
+    assert not okH3, "H3 roundtrip 必须抓出正文被改乱（反例失守）"
+    assert "不一致" in repH3, f"H3 报告应说明不一致: {repH3}"
+    print("H 读侧语义 + 双向还原: 正例 roundtrip 通过 | 反例（零标记改乱正文）被抓出")
 
     print("SELF-TEST OK")
 

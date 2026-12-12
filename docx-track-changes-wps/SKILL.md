@@ -1,7 +1,7 @@
 ---
 name: docx-track-changes-wps
-version: "1.2.5"
-description: 向 .docx 文档写入真正的"修订模式"（tracked changes / redline）与批注（comment），并合并多稿逐处标注来源、按外部意见清单批量改稿时使用，python-docx + lxml 实现，专为中文公文场景设计——成品必须在 WPS 中干净打开、不触发"彩虹圈/无响应"卡死。涵盖启用 trackChanges、放置 w:ins 插入、w:del 勘误与替换、段内字符偏移插入、插入内容的格式继承、批注写入、导出修订批注清单、底纹着色标注多稿来源、整合说明图例页、按意见编号批量编排改稿、整段替换与段落/标题插入、规避 WPS 死循环陷阱、保存后校验。触发词：修订模式、插入修订、修改意见标注、发文稿修订、docx 修订、WPS 修订、勘误、改错字、批注、修改意见清单、合并多稿、多稿整合、三色标注、底纹标注、逐处标注来源、按意见改稿、整段替换。作者：马斌（nannanpa）；合作作者：和欣月（1.2.0 合并多稿原料贡献）。
+version: "1.4.0"
+description: 向 .docx 文档写入真正的"修订模式"（tracked changes / redline）与批注（comment），并合并多稿逐处标注来源、按外部意见清单批量改稿时使用，python-docx + lxml 实现，专为中文公文场景设计——成品必须在 WPS 中干净打开、不触发"彩虹圈/无响应"卡死。涵盖启用 trackChanges、放置 w:ins 插入、w:del 勘误与替换、段内字符偏移插入、插入内容的格式继承、批注写入、导出修订批注清单、底纹着色标注多稿来源、整合说明图例页、按意见编号批量编排改稿、整段替换与段落/标题插入、规避 WPS 死循环陷阱、保存后校验、按修订语义读回正文（接受/拒绝双向抽取）、拒绝修订后与原稿逐字比对的双向还原校验。触发词：修订模式、插入修订、修改意见标注、发文稿修订、docx 修订、WPS 修订、勘误、改错字、批注、修改意见清单、合并多稿、多稿整合、三色标注、底纹标注、逐处标注来源、按意见改稿、整段替换、读回修订稿正文、接受修订后的正文、拒绝修订回到原稿、双向还原校验、roundtrip 校验、修订语义读稿。作者：马斌（nannanpa）；合作作者：和欣月（1.2.0 合并多稿原料贡献）。
 author: 马斌（nannanpa）
 contributors:
   - 和欣月：2026-11-19 贡献合并多稿三色底纹标注、整合图例页、按 9 条意见逐处改稿的原料（提炼自其端真实任务、脱敏回传），并入 1.2.0 的 merge_markup.py。
@@ -35,17 +35,20 @@ tags:
 9. 按意见清单逐处改稿
 10. WPS 彩虹圈规避清单（必查）
 11. 操作步骤与命令行
-12. 保存后必做校验
-13. 适用环境与未验证声明（诚实边界）
-14. 已知坑
-15. 样例：一次插入前后的 XML（真实产物）
-16. 常见问题（FAQ）
+12. 读侧：按修订语义抽取正文
+13. 双向还原校验
+14. 跨稿对照审读（多稿四视图＋作者归属）
+15. 保存后必做校验
+16. 适用环境与未验证声明（诚实边界）
+17. 已知坑
+18. 样例：一次插入前后的 XML（真实产物）
+19. 常见问题（FAQ）
 
 > SkillHub 详情页不支持页内锚点跳转，本目录仅作结构导读，定位内容用全文搜索更快。
 ## 环境与安装
 
 - **依赖**：Python 3.8+，python-docx 与 lxml——`pip install -r requirements.txt`（1.2.1 起提供，含最低版本）。安装与运行均在本地完成，无需网络。
-- **安装**：把整个技能文件夹复制到你的 agent skills 目录（如 `~/.workbuddy/skills/`）。脚本都在 `scripts/` 下：`apply_track_changes.py`（修订插入/勘误）、`add_comment.py`（批注）、`merge_markup.py`（多稿合并/按意见改稿）、`export_markup.py`（导出修订批注清单）、`self_test.py`（跨平台自检）。
+- **安装**：把整个技能文件夹复制到你的 agent skills 目录（如 `~/.workbuddy/skills/`）。脚本都在 `scripts/` 下：`apply_track_changes.py`（修订插入/勘误）、`add_comment.py`（批注）、`merge_markup.py`（多稿合并/按意见改稿）、`export_markup.py`（导出修订批注清单）、`docx_read.py`（读侧：按修订语义抽取正文、修订量统计、双向还原校验）、`docx_compare.py`（跨稿对照审读：四视图＋作者归属，1.4.0 新增）、`self_test.py`（跨平台自检）。
 - **获取最新版**：GitHub 与 SkillHub **同号发布**，历史版本见 https://github.com/nannanpa/agent-skills/releases 。
 ## 适用场景
 
@@ -303,6 +306,126 @@ results = apply_opinions(doc, config)   # [(id, op, "ok"/"skipped…"/"error…"
 （Python 库接口不走退出码，保持抛异常——由调用方 `try/except` 捕获后自行决定处置。）
 
 **四个脚本的退出码已统一同口径**（1.2.3 起）：`apply_track_changes.py`／`merge_markup.py`／`add_comment.py` 均为 0/1/2（后两者保存后自动跑完整性/批注校验，失败退 2）；`export_markup.py` 为只读导出、无产物，只用 0/1。
+## 读侧：按修订语义抽取正文（1.3.0 新增）
+
+**为什么单列一节**：前面所有章节讲的都是"怎么写修订"。但一份带修订的 docx 里**同时装着两个版本**——写对了，读错了照样把结论做反。
+
+### 修订在 XML 里长什么样
+
+```xml
+<w:ins  w:id="10001" w:author="审校" w:date="..."><w:r><w:t>新插入的文字</w:t></w:r></w:ins>
+<w:del  w:id="10002" w:author="审校" w:date="..."><w:r><w:delText>被删的文字</w:delText></w:r></w:del>
+```
+
+- `w:ins` 里的文字 → **接受修订后保留**，拒绝时丢弃
+- `w:delText` 里的文字 → **接受修订后丢弃**，拒绝时还原为正文
+- 属性修订（`w:pPrChange`／`w:rPrChange`／表格类 `*PrChange`）→ 旧值在子元素里，接受后取**外层新值**
+
+### ★两条硬规矩
+
+**① 读任何带修订的 docx 前，先数修订量**：
+
+```python
+from docx_read import count_revisions
+ins, dele, prop = count_revisions(path)      # 干净稿返回 (0, 0, 0)
+```
+
+非零即说明该文件**不是干净稿**，必须按修订语义读，不能用普通方式取文本。
+
+**② 判"新旧版差异"必须双向抽取**：
+
+```python
+from docx_read import extract_text
+new = extract_text(path, accept_revisions=True)    # 接受全部修订后
+old = extract_text(path, accept_revisions=False)   # 拒绝全部修订后（回到原稿）
+```
+
+只抽一个方向，你读到的可能**全是已被否决的旧稿**。
+
+### ★常见错误做法：用正则剥标签
+
+```python
+# ✘ 错的——re.sub 只去标签，不做版本语义区分
+xml = z.read("word/document.xml").decode("utf8")
+text = re.sub(r"<[^>]+>", "", xml)
+```
+
+`re.sub` 会把 `w:delText` 里的**删除线旧文字一并留下**，当作正文。**后果不是"多读一个字"，是整段比较反向**——你以为在读最新版，实际读的是已被否决的旧表述。
+
+> 实证：一份校级规划的新旧版差异共 18 处，其中 3 处"实质变化"（就业率口径、办学层次定位、新增党建整段）**全部是被删的旧稿**。按错误口径读，会得出"新稿多了这三处"的反向结论，并据此改完全部下游文件。已撤回重做。
+
+### 接口（`scripts/docx_read.py`）
+
+| 接口 | 用途 |
+|---|---|
+| `extract_text(path, accept_revisions=True)` | 接受修订后的正文（`w:ins` 保留／`w:delText` 丢弃／属性取新值） |
+| `extract_text(path, accept_revisions=False)` | 拒绝修订后的正文（`w:ins` 丢弃／`w:delText` 还原） |
+| `count_revisions(path)` | → `(插入数, 删除数, 属性修订数)`；非零即非干净稿 |
+| `extract_table_text(path, accept_revisions=True)` | 表格按 `" | "` 分列返回 |
+| `verify_roundtrip(产物路径, 原稿路径)` | 双向还原校验，见下节 |
+
+命令行：
+
+```bash
+python scripts/docx_read.py 文件.docx              # 报告修订量 + 两种语义的正文统计
+python scripts/docx_read.py 产物.docx --roundtrip 原稿.docx   # 双向还原校验
+```
+
+退出码：`0` 通过；`2` 校验未通过（内容与原稿不一致）；`1` 用法错。
+
+## 双向还原校验（1.3.0 新增）
+
+**缺口**：本技能早就在「保存后必做校验」里要求"全部接受/全部拒绝双向还原校验"——但**只给了要求，没给工具**。`verify()` 验的是 XML 结构（id 唯一、author/date 齐、rPr 继承），**验不出"内容被改乱了"**：一份把原文改得面目全非、但 XML 完全合法的产物，现有校验全部放行。
+
+```python
+from docx_read import verify_roundtrip
+ok, report = verify_roundtrip("产物.docx", "原稿.docx")
+# → (True,  "roundtrip OK: 拒绝全部修订后与原稿逐字一致（修订量 …）")
+# → (False, "roundtrip FAILED: …  第N段\n    拒绝后: …\n    原稿  : …")
+```
+
+**它查的是**：拒绝全部修订后，产物应当**逐字回到原稿**。任何差异都逐段列出（最多列 5 段）。
+
+**与 `verify()` 的分工**：
+
+| 工具 | 查什么 | 查不出什么 |
+|---|---|---|
+| `verify()` | 结构合法性（id 唯一、author/date、rPr 继承、del 内无残留 w:t） | **内容是否被改乱** |
+| `verify_roundtrip()` | 内容是否回到原稿 | 结构合法性（不重复验） |
+
+**两个都要跑**：结构合法但内容错，是 `verify()` 的盲区；内容对但结构非法，`verify_roundtrip()` 的比对结果可能"碰巧一致"而掩盖问题。
+
+自检场景 H 用**正反例夹测**这一条：正例（拒绝后逐字回到原稿）必须通过；**反例**（正文被直接改乱、零修订标记、XML 仍然合法——正是 `verify()` 会放行的情形）必须被抓出。反例失守即判自检失败。
+
+## 跨稿对照审读（1.4.0 新增）
+
+**何时用**：参谋型任务——上位稿改了什么、下位稿该在哪些段落补哪些句；或回传稿复核"上次之后变了什么"。产出是**可粘贴修改意见，不动任何文件**；实际写入走「按意见清单逐处改稿」。
+
+**命令**：
+
+```bash
+python3 scripts/docx_compare.py A.docx --views                 # A 稿逐段四视图（仅修订段）
+python3 scripts/docx_compare.py A.docx B.docx --keywords 双优,认证   # A 稿修订摘要＋B 稿命中段四视图
+python3 scripts/docx_compare.py A.docx --author 某甲            # 只看某作者的修订（核对他人改动是否被覆盖）
+python3 scripts/docx_compare.py --selftest                     # 6 项自检，改动脚本后必跑
+```
+
+**四视图**（每段一行 `### P####｜章:` 定位）：
+
+| 视图 | 含义 |
+|---|---|
+| FIN | 接受全部修订后的显示文本（＝对方在 Word 里看到的） |
+| ORG | 拒绝全部修订后的原文（＝改动前的样子） |
+| REV | 带 `〔＋作者:…〕〔－作者:…〕` 标记的修订视图 |
+| AUT | 该段修订的作者集合——多作者同稿时靠它分辨"哪些改动属于别人" |
+
+**四条硬规矩**（2026-11-08 双稿对照任务三轮实证）：
+
+1. **读前先看修订量**（脚本自动出摘要，口径与 `docx_read.count_revisions` 同源）；干净稿（0/0/0）如实提示，不伪造修订视图。
+2. **按作者识别他人改动，只对照不覆盖**：给意见时标明哪些段已有他人修订，插入点定位在其修订文字之外。
+3. **片段数 ≠ 内容**：Word/WPS 重存会把一处插入拆成多个 `w:ins` 片段（实测 1 段变 5 段而文字未变），核对是否被篡改要按**拼接后文本**比对，别拿片段计数当结论。
+4. **意见必须完整可替换**：位置（章节＋段首特征词）＋原句＋改句＋理由，改句是可整句粘贴的完整文本，不是方向性表述；**给可粘贴改句时代码块内中文引号必须写全角“”，ASCII 直引号会被原样复制进公文**（实测 4 处污染返工）。回传复核按 FIN 逐段 diff 只报变化。
+
 ## 保存后必做校验
 
 - `zipfile.ZipFile(path).testzip()` 返回 `None`（压缩包完好）；
@@ -314,6 +437,7 @@ results = apply_opinions(doc, config)   # [(id, op, "ok"/"skipped…"/"error…"
 - **插入的 `w:ins` 内 run 继承了锚点的 `w:rPr`**（格式与正文一致）：`verify(path, check_fmt=True)` 已内置断言；人工核对时看**字体与字号**是否与同段正文相同，不必看修订颜色（颜色是渲染层加的）；`w:rPr` 必须是 `w:r` 的第一个子元素，且不得含 `w:rPrChange`；
 - **产物里有批注时**：`verify(path, check_comments=True)` 已内置断言——`word/comments.xml` 存在、`[Content_Types].xml` 与 `word/_rels/document.xml.rels` 均已登记、每个批注有 id/author/date/正文、三方 id（start/end/reference）配对、`commentReference` 排在 `commentRangeEnd` 之后；
 - 逐个目标段落检查全文（含 `w:ins`）包含插入的关键词；勘误处另需确认**删除标记确实存在**（不能只看正文，因为被删文字不在 `paragraph.text` 里）。
+- **★双向还原校验（1.3.0）**：`verify_roundtrip(产物, 原稿)` 断言"拒绝全部修订后与原稿逐字一致"——结构合法不等于内容正确，这是 `verify()` 查不出的那一半，详见「双向还原校验」节。
 ## 适用环境与未验证声明（诚实边界）
 
 - **实测环境**：macOS + WPS。开发、调试、彩虹圈规避清单均来自 macOS 版 WPS 的实测。
@@ -328,6 +452,8 @@ results = apply_opinions(doc, config)   # [(id, op, "ok"/"skipped…"/"error…"
 ## 已知坑
 
 - **锚点短语里藏隐藏字符。** 中文文档常在看似纯文本的地方嵌着 `》（U+300B）`、`「（U+300C）`、`—（U+2014）` 等（如 `《…（2025—2027年）》` 实际以 `年）》。` 结尾）。直接写锚点 `"年），"` 会匹配失败，因为中间藏着 `》`。**构造复杂锚点时用显式 Unicode 转义**（`"年"+"\uFF09"+"\u300B"+"\uFF0C"`），并且/或者先打印候选 run 的 `repr()` 确认精确字符再匹配。
+- **★读带修订的 docx 用正则剥标签＝把已被否决的旧稿当最新版（1.3.0 实证）**：`re.sub(r'<[^>]+>','',xml)` 会把 `w:delText` 里的删除文字一并留下当正文。后果不是多读一个字，是**整段比较反向**——实测一份校级规划新旧版 18 处差异中，3 处"实质变化"全是被删的旧稿，按错误口径读会得出"新稿多了这三处"的反向结论并据此改完下游文件。用 `docx_read.extract_text(path, accept_revisions=True)`，读前先 `count_revisions()`。详见「读侧」节。
+- **★`paragraph.text` 不能用来核验修订稿（1.3.0 补充）**：它只拼接段落直系 `w:r` 的子节点，既不含 `w:ins` 里的插入文字、也不含 `w:delText` 里的删除文字——用它核验会**同时漏掉新增与被删两部分**，得出"改了但没改到"的假绿灯。用 `docx_read.extract_text()`。
 - **python-docx 的 `paragraph.text` 不含 `w:ins` 内容。** 插入后 `paragraph.text` 不会显示新插入的文字（它只拼接直接的 `w:r` 子节点，不含 `w:ins` 里的 run）。要核验插入位置，需解析 `word/document.xml` 并拼接所有后代 `w:t`（含 `w:ins`/`w:del` 之下的）。
 - **run 边界**：一个短语常横跨多个 run（如 `"一院一策"` 被拆成 `一院`+`策`）。要锚定在以短语尾部**开头**的 run，或在 run 边界处拆分，不要假设短语在单个 run 里。
 - **w:del 会让 `paragraph.runs` 索引左移（1.1.0 实战踩到）**：`w:del` 里的 run 不再是段落的**直系** `w:r` 子节点，而 `paragraph.runs` 只返回直系子节点。所以一旦某个 run 被包进 `w:del`，**它后面的 run 索引全部减 1**。对策：**先捕获 run 对象再操作**，不要用 `doc.paragraphs[i].runs[j]` 在改动后重新按序号取；或每步改完都重新按短语定位。
@@ -385,6 +511,8 @@ results = apply_opinions(doc, config)   # [(id, op, "ok"/"skipped…"/"error…"
 - **整段替换后旧字还在／旧批注错位（1.2.1 修复的坑）**：1.2.0 及更早版本的 `replace_paragraph` 只清直系 run，段内既有 `w:ins`/`w:del` 修订文字会残留，批注锚点也会错位。升级到 1.2.1 以上（连修订包裹、超链接/域、批注锚点一并清）；老版本产物请对照本文「按意见清单逐处改稿」的硬规矩逐段检查。
 - **目标段带超链接、域代码或既有批注，能整段替换吗**：能，但这些都是"内容"，会随替换**一并消失**（含批注引用）。段里的批注意见若还要留，先跑 `export_markup` 导出清单，替换后按需重挂。
 - **命令行退出码怎么读**：0 成功｜1 输入/用法错（参数、文件、锚点未命中）｜2 结构校验未通过（产物不可信）。程序化调用按码分流；库接口（import 方式）不设退出码，直接抛异常由调用方捕获。
+- **读回改过的稿子，正文怎么取**：用 `docx_read.extract_text(path)`，别用 `paragraph.text`、别用正则剥标签。前者漏掉 `w:ins`/`w:delText` 两部分，后两者把旧稿当新版。详见「读侧」节。
+- **结构校验过了，能发吗**：不能。`verify()` 查结构（id 唯一、author/date、rPr 继承），查不出"内容被改乱"。再加一道 `verify_roundtrip(产物, 原稿)`——拒绝全部修订后必须逐字回到原稿。
 
 现成的 WPS 安全实现见 `scripts/apply_track_changes.py`。修订主接口真实签名（与上文表格一致）：
 
