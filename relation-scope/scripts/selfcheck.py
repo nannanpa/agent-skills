@@ -193,6 +193,12 @@ def main():
     except OSError as e:
         print(f"读取失败: {e}")
         return 2
+    except UnicodeDecodeError as e:
+        # 非 UTF-8（GBK/GB18030 的聊天导出、Word 另存的 txt 都会这样）——
+        # 原始码错误，不是崩溃理由：报位置 + 给可执行的转码命令，退出码与"读取失败"一致。
+        print(f"读取失败: 文件不是 UTF-8 编码（{e.encoding} 解码在第 {e.start} 字节失败）")
+        print("处置：先转码再自检，例：iconv -f GB18030 -t UTF-8 原文件.md > 报告.md")
+        return 2
 
     results = check(text)
     passed = True
