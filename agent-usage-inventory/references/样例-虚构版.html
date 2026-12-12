@@ -1,82 +1,145 @@
 <!DOCTYPE html>
-<!--
-  ══ 虚构样例（发布包用）══
-  本文件全部数据为虚构，人物、数字、路径均不含任何真实用户信息。
-  作用：展示本技能产物的形态；同时演示"同一技能、不同排布"——它与真数样例是两种完全不同的版面。
-  生成时须以真源现跑数据替换，遵循 SKILL.md 步骤 5 与验收清单。
--->
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>使用盘点（虚构样例）</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent 使用盘点 · 样例视图（全虚构）</title>
 <style>
-  :root{--bg:#14161a;--panel:#1d2027;--fg:#e8e6e1;--dim:#8a8f9a;--blue:#6c9bd2;--amber:#d9a441;--rule:#2a2e37}
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{background:var(--bg);color:var(--fg);font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;line-height:1.7;padding:40px 18px}
-  .wrap{max-width:760px;margin:0 auto}
-  .hdr{border:1px solid var(--rule);padding:22px 24px;background:var(--panel)}
-  .hdr .t{font-size:22px;letter-spacing:.12em}
-  .hdr .p{color:var(--dim);margin-top:6px}
-  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:16px 0}
-  .cell{border:1px solid var(--rule);background:var(--panel);padding:16px 18px}
-  .cell .k{color:var(--dim);font-size:11px;letter-spacing:.15em}
-  .cell .v{font-size:30px;color:var(--blue);margin:4px 0}
-  .cell .v small{font-size:13px;color:var(--dim)}
-  .cell .d{color:var(--dim);font-size:11.5px}
-  h2{font-size:12px;color:var(--amber);letter-spacing:.25em;margin:26px 0 10px}
-  table{width:100%;border-collapse:collapse}
-  td{padding:6px 10px;border-bottom:1px solid var(--rule)}
-  td.n{text-align:right;color:var(--fg)}
-  .bar{display:inline-block;height:8px;background:var(--amber);vertical-align:middle;border-radius:1px}
-  .lrow{display:flex;justify-content:space-between;border-bottom:1px dashed var(--rule);padding:9px 2px}
-  .lrow .name{color:var(--fg)}
-  .lrow .num{color:var(--blue)}
-  .lrow .memo{color:var(--dim);font-size:11.5px;margin-top:2px}
-  .foot{color:var(--dim);font-size:11px;margin-top:26px;border-top:1px solid var(--rule);padding-top:14px}
-  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+:root{--bg:#14161a;--panel:#1b1f26;--rule:#2c333d;--fg:#e8ecf1;--dim:#9aa6b4;--amber:#e0a13a;--track:#232a33}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;line-height:1.7;padding:36px 20px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px;letter-spacing:.5px}
+.sub{color:var(--dim);font-size:12px;margin-bottom:6px}
+.banner{border:1px solid var(--rule);border-left:3px solid var(--amber);background:var(--panel);padding:10px 12px;font-size:12px;color:var(--dim);margin:14px 0 24px}
+nav{margin:0 0 24px;font-size:12px;color:var(--dim)}
+nav a{color:var(--amber);text-decoration:none;margin-right:12px}
+section{margin-bottom:28px}
+h2{font-size:14px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--rule);letter-spacing:.4px}
+h2 b{color:var(--amber);margin-right:8px}
+table{border-collapse:collapse;font-size:12.5px}
+th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:middle}
+th{color:var(--dim);font-weight:400;background:var(--panel)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.kpi{display:flex;gap:10px;flex-wrap:wrap}
+.kpi div{flex:1 1 150px;border:1px solid var(--rule);background:var(--panel);padding:12px 14px}
+.kpi span{display:block;color:var(--dim);font-size:11.5px}
+.kpi strong{font-size:22px;font-weight:600}
+.track{background:var(--track);width:320px;padding:0}
+.bar{display:block;height:9px;background:var(--amber)}
+.legend{color:var(--dim);font-size:11.5px;margin-top:8px}
+.recap{border:1px solid var(--rule);background:var(--panel);padding:14px 16px}
+.recap p{margin:0 0 8px}
+.recap p:last-child{margin:0}
+.tag{display:inline-block;border:1px solid var(--rule);padding:1px 7px;margin:0 4px 4px 0;font-size:11.5px;color:var(--dim)}
+footer{margin-top:30px;border-top:1px solid var(--rule);padding-top:10px;color:var(--dim);font-size:11.5px}
+@media(max-width:600px){.track{width:180px}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="hdr">
-    <div class="t">使用盘点 · 虚构样例</div>
-    <div class="p">示例人物"小陈"，5 月开始用 Agent，12 月做第一次盘点。所有数字均为虚构。</div>
-  </div>
 
-  <div class="grid">
-    <div class="cell"><div class="k">累计消耗</div><div class="v">14,780<small> 分</small></div><div class="d">日均 61 分，折≈¥517。它是成本。</div></div>
-    <div class="cell"><div class="k">API 步数</div><div class="v">6,840<small> 步</small></div><div class="d">输入 1,024M／输出 8.9M tok。</div></div>
-    <div class="cell"><div class="k">会话</div><div class="v">142<small> 个</small></div><div class="d">发言 380 条／回复 3,900 条／工具调用 5,200 次。</div></div>
-    <div class="cell"><div class="k">沉淀登记</div><div class="v">34<small> 条</small></div><div class="d">方法 9＋工具 8＋知识 14＋构想 3；技能 4 项。</div></div>
-  </div>
+<h1>Agent 使用盘点 · 样例视图</h1>
+<div class="sub">示例作者 · 2026 年度 ｜ 单文件 · 零依赖 · 本地可开</div>
+<div class="banner">本页全部数字为虚构示例，只用来示范形态与校验口径，不含任何真实个人数据。真跑时按六步工作流从本机真源取数，页面口径节逐项写明来源。</div>
 
-  <h2>按月消耗（虚构）</h2>
-  <table>
-    <tr><td>05</td><td class="n">2,100 分</td><td><span class="bar" style="width:117px"></span></td></tr>
-    <tr><td>06</td><td class="n">1,400 分</td><td><span class="bar" style="width:78px"></span></td></tr>
-    <tr><td>07</td><td class="n">900 分</td><td><span class="bar" style="width:50px"></span></td></tr>
-    <tr><td>08</td><td class="n">1,150 分</td><td><span class="bar" style="width:64px"></span></td></tr>
-    <tr><td>09</td><td class="n">2,800 分</td><td><span class="bar" style="width:156px"></span></td></tr>
-    <tr><td>10</td><td class="n">3,600 分</td><td><span class="bar" style="width:200px"></span></td></tr>
-    <tr><td>11</td><td class="n">2,050 分</td><td><span class="bar" style="width:114px"></span></td></tr>
-    <tr><td>12</td><td class="n">780 分</td><td><span class="bar" style="width:43px"></span></td></tr>
-  </table>
-  <p class="d" style="color:var(--dim);margin-top:8px">条宽＝当月/3,600（10 月峰）线性，每 18px＝180 分。图例：条＝积分。</p>
+<nav>
+<a href="#s01">01 总量</a><a href="#s02">02 节奏</a><a href="#s03">03 分线</a><a href="#s04">04 分布</a><a href="#s05">05 资产</a><a href="#s06">06 口径</a>
+</nav>
 
-  <h2>五条线（虚构线名）</h2>
-  <div class="lrow"><div><div class="name">输出线</div><div class="memo">报告、讲稿、图文成品</div></div><div class="num">41</div></div>
-  <div class="lrow"><div><div class="name">工具线</div><div class="memo">脚本、自动化、小工具</div></div><div class="num">35</div></div>
-  <div class="lrow"><div><div class="name">学习线</div><div class="memo">课程、考证、读书笔记</div></div><div class="num">28</div></div>
-  <div class="lrow"><div><div class="name">存档线</div><div class="memo">清单、台账、复盘记录</div></div><div class="num">16</div></div>
-  <div class="lrow"><div><div class="name">生活线</div><div class="memo">家庭事务、出行安排</div></div><div class="num">12</div></div>
+<section id="s01">
+<h2><b>01</b>全年总量</h2>
+<div class="kpi">
+  <div><span>会话场次</span><strong>186</strong></div>
+  <div><span>工具调用</span><strong>3,860</strong></div>
+  <div><span>启用技能</span><strong>19</strong></div>
+  <div><span>沉淀资产</span><strong>74</strong></div>
+</div>
+</section>
 
-  <h2>口径</h2>
-  <div class="cell" style="grid-column:1/-1">
-    <div class="d">① 消耗是成本不是产出，沉淀列才是留下的东西；② 会话数与发言数不是一个单位；③ 五线命中＝文件名关键词计数，只作主题分布；④ 本页数据全部虚构，仅演示形态。</div>
-  </div>
+<section id="s02">
+<h2><b>02</b>月度节奏</h2>
+<table>
+<tr><th>月份</th><th>会话</th><th>节奏</th></tr>
+<tr><td>01</td><td class="n">5</td><td class="track"><span class="bar" style="width:20.8%"></span></td></tr>
+<tr><td>02</td><td class="n">8</td><td class="track"><span class="bar" style="width:33.3%"></span></td></tr>
+<tr><td>03</td><td class="n">11</td><td class="track"><span class="bar" style="width:45.8%"></span></td></tr>
+<tr><td>04</td><td class="n">14</td><td class="track"><span class="bar" style="width:58.3%"></span></td></tr>
+<tr><td>05</td><td class="n">17</td><td class="track"><span class="bar" style="width:70.8%"></span></td></tr>
+<tr><td>06</td><td class="n">19</td><td class="track"><span class="bar" style="width:79.2%"></span></td></tr>
+<tr><td>07</td><td class="n">22</td><td class="track"><span class="bar" style="width:91.7%"></span></td></tr>
+<tr><td>08</td><td class="n">18</td><td class="track"><span class="bar" style="width:75.0%"></span></td></tr>
+<tr><td>09</td><td class="n">20</td><td class="track"><span class="bar" style="width:83.3%"></span></td></tr>
+<tr><td>10</td><td class="n">16</td><td class="track"><span class="bar" style="width:66.7%"></span></td></tr>
+<tr><td>11</td><td class="n">12</td><td class="track"><span class="bar" style="width:50.0%"></span></td></tr>
+<tr><td>12</td><td class="n">24</td><td class="track"><span class="bar" style="width:100.0%"></span></td></tr>
+</table>
+<div class="legend">条宽＝当月会话数 ÷ 24（12 月为全年峰值 24 场）× 100%。横向长度即数量，无色彩语义。</div>
+</section>
 
-  <div class="foot">虚构样例 · agent-usage-inventory · 单文件零依赖 · 数字为编造示例，不代表任何真实用户</div>
+<section id="s03">
+<h2><b>03</b>五条线（按证据类型分，不按动作分）</h2>
+<table>
+<tr><th>线</th><th>会话</th><th>占比</th><th>线名口径</th></tr>
+<tr><td>交付类</td><td class="n">62</td><td class="n">33.3%</td><td>有外部收件方的成稿任务</td></tr>
+<tr><td>技能类</td><td class="n">41</td><td class="n">22.0%</td><td>技能建设、打磨、发版</td></tr>
+<tr><td>制度学术类</td><td class="n">35</td><td class="n">18.8%</td><td>制度文本与学术材料</td></tr>
+<tr><td>家庭学业类</td><td class="n">28</td><td class="n">15.1%</td><td>家庭教育与学习跟踪</td></tr>
+<tr><td>方法资产类</td><td class="n">20</td><td class="n">10.8%</td><td>方法与资产沉淀</td></tr>
+</table>
+<div class="legend">五条线合计 62＋41＋35＋28＋20＝186，与总量一致；占比按会话数算，不按耗时算。</div>
+</section>
+
+<section id="s04">
+<h2><b>04</b>线 × 半年分布</h2>
+<table>
+<tr><th>线</th><th>上半年</th><th>下半年</th><th>合计</th></tr>
+<tr><td>交付类</td><td class="n">25</td><td class="n">37</td><td class="n">62</td></tr>
+<tr><td>技能类</td><td class="n">16</td><td class="n">25</td><td class="n">41</td></tr>
+<tr><td>制度学术类</td><td class="n">21</td><td class="n">14</td><td class="n">35</td></tr>
+<tr><td>家庭学业类</td><td class="n">9</td><td class="n">19</td><td class="n">28</td></tr>
+<tr><td>方法资产类</td><td class="n">7</td><td class="n">13</td><td class="n">20</td></tr>
+<tr><th>合计</th><th class="n">78</th><th class="n">108</th><th class="n">186</th></tr>
+</table>
+<div class="legend">行列双向合计须相等（78＋108＝186；各线上下半年之和＝该线合计）。对不上即为口径错。</div>
+</section>
+
+<section id="s05">
+<h2><b>05</b>沉淀资产（硬凭据，非估数）</h2>
+<table>
+<tr><th>类别</th><th>数量</th><th>计数口径</th></tr>
+<tr><td>已发布技能</td><td class="n">19</td><td>版本库里有独立目录且版本号非空</td></tr>
+<tr><td>规则条目</td><td class="n">31</td><td>带编号的成文条目，编号去重后计数</td></tr>
+<tr><td>模板与样例</td><td class="n">24</td><td>可复用文件，同一模板的派生版不重复计</td></tr>
+<tr><th>合计</th><th class="n">74</th><th>19＋31＋24</th></tr>
+</table>
+<div class="legend">只数"留下来的东西"，不数"做了多少次"。草稿、临时脚本、被覆盖的旧版不计。</div>
+</section>
+
+<section>
+<h2><b>收口</b>一段画像（虚构示例）</h2>
+<div class="recap">
+<p><strong>更像什么职业的人：</strong>交付类占 33.3%、下半年比上半年多 48%（37 对 25），节奏是项目制驱动——活来了集中做，不是均匀摊平。</p>
+<p><strong>反复被验证的能力：</strong>方法资产类 20 场会话换来 31 条规则条目与 24 份模板，平均每场产出 2.75 项可复用件；技能类 41 场、19 个已发布，说明"把做法固化成工具"是稳定行为，不是偶发。</p>
+<p><strong>下一步最值得投的方向：</strong>制度学术类上下半年 21 对 14，是唯一前高后低的一条线；要补缺口在这条线，而不是再往交付类加量（它已占三分之一）。</p>
+<p class="tag">有证据的夸奖：全年 186 场、74 件留存——不是"很忙"，是"忙完都留下了东西"。</p>
+</div>
+</section>
+
+<section id="s06">
+<h2><b>06</b>口径与取数</h2>
+<table>
+<tr><th>指标</th><th>来源</th><th>口径</th><th>不算什么</th></tr>
+<tr><td>会话场次</td><td>工作区日期命名目录</td><td>一个目录＝一场，按目录名年月归月</td><td>不等于平台会话数（平台按文件计，计数单位不同）</td></tr>
+<tr><td>工具调用</td><td>会话记录中的调用条目</td><td>逐条计，同一工具多次计多次</td><td>不等于"完成的任务数"</td></tr>
+<tr><td>沉淀资产</td><td>索引文件与版本目录</td><td>按类别去重后计数</td><td>不含草稿、临时脚本、被覆盖旧版</td></tr>
+<tr><td>分线占比</td><td>会话所属线</td><td>按会话数算，不按耗时／字数算</td><td>不代表投入精力比例</td></tr>
+</table>
+<div class="legend">口径冲突的量不折算、不混用；本页所有比率的分母均为 186。</div>
+</section>
+
+<footer>虚构样例 · 示范六节骨架与静态验收口径 ｜ 校验命令：python3 scripts/check_view.py 本文件 --numbers "186,3,860,74" --bars "5:24,8:24,11:24,14:24,17:24,19:24,22:24,18:24,20:24,16:24,12:24,24:24"</footer>
+
 </div>
 </body>
 </html>
