@@ -8,38 +8,69 @@
   },
   "sets": {
     "A": {
-      "_desc": "默认（成品口径，可被引用的成品实测）",
+      "_desc": "默认（2026-12-04 用户调整后的成品口径）",
       "page": {
         "size": "A4",
         "w_cm": 21,
         "h_cm": 29.7,
         "margin_top_cm": 3.7,
         "margin_bottom_cm": 3.5,
-        "margin_left_cm": 2.8,
-        "margin_right_cm": 2.6,
-        "source": "索证⑥实测，GB/T 9704（上3.7／下3.5／左2.8／右2.6 cm，A4 21×29.7）"
+        "margin_left_cm": 2.7,
+        "margin_right_cm": 2.7,
+        "source": "用户2026-12-04在预览面板调整；原套A左2.8/右2.6作废"
       },
       "title": {
         "font": "方正小标宋_GBK",
         "size_pt": 22,
         "align": "center",
-        "bold": true,
-        "source": "索证⑥实测：方正小标宋_GBK, 22.0 pt # 非黑体；发行侧既有脚本 make_notice.py:63 同用 XBS 22pt"
+        "bold": false,
+        "line_spacing_pt": 30,
+        "source": "用户2026-12-04调整：保留原套A字体字号与居中，取消加粗；标题行距同正文30磅（当日口述'标题也是30磅'）"
       },
       "body": {
         "font": "仿宋_GB2312",
         "size_pt": 16,
+        "first_line_indent_chars": 2,
         "first_line_indent_pt": 32,
-        "line_spacing_pt": 28,
-        "source": "索证⑥实测／make_notice.py:16（仿宋_GB2312 16pt）；首行缩进 2 字=32pt；行距 355600 EMU÷12700=28 磅"
+        "line_spacing_pt": 30,
+        "align": "justify",
+        "space_before_pt": 0,
+        "space_after_pt": 0,
+        "source": "用户2026-12-04调整：行距30磅；对齐=两端对齐；首行缩进按2字符（firstLineChars=200，不按固定1.13cm）；段前段后=0（'每段后面10磅不应设'）；字体字号沿用索证⑥实测／make_notice.py:16"
       },
       "heading1": {
         "font": "黑体",
         "size_pt": 16,
-        "source": "make_notice.py:69（一级标题 黑体 16pt）"
+        "first_line_indent_chars": 2,
+        "first_line_indent_pt": 32,
+        "source": "make_notice.py:69；用户2026-12-04确认各节标题均用黑体16pt；2026-12-09用户指出标题须与正文同为2字符缩进，真源＝12-04《新媒体工作情况总结》首行 firstLineChars=200"
+      },
+      "heading2": {
+        "font": "楷体_GB2312",
+        "size_pt": 16,
+        "first_line_indent_chars": 2,
+        "first_line_indent_pt": 32,
+        "source": "2026-12-09用户指出二级标题应为楷体_GB2312（原套A误与一级同用黑体）；真源＝用户手改交付件二级标题段实测楷体_GB2312 16pt、缩进2字符"
       },
       "line_spacing_rule": "EXACTLY",
-      "line_spacing_rule_source": "固定值行距，单位磅（非“行”倍数）；python-docx 须 line_spacing_rule=WD_LINE_SPACING.EXACTLY"
+      "line_spacing_rule_source": "固定值行距，单位磅（非“行”倍数）；用户2026-12-04调整为30磅，python-docx 须 line_spacing_rule=WD_LINE_SPACING.EXACTLY",
+      "sign": {
+        "org_indent_chars": 14.5,
+        "org_desc": "落款部门名左缩进14.5字符（firstLineChars=1450），与日期行上下居中对齐",
+        "date_desc": "落款日期右对齐，右空8字符（空格实现）",
+        "source": "用户2026-12-04口述并经实调文档实测一致"
+      },
+      "footer_pagenum": {
+        "font": "Times New Roman",
+        "size_pt": 14,
+        "align": "center",
+        "number_format": "numberInDash",
+        "field": "PAGE  \\* MERGEFORMAT",
+        "field_result": "1",
+        "textbox": "mc:AlternateContent 双写（wps:wsp DrawingML + v:shape VML，WPS 保存产物）",
+        "desc": "页脚页码：Times New Roman 4号(14pt)，居中；页码格式＝numberInDash（带横线版，写在 sectPr 的 w:pgNumType）；域指令＝PAGE  \\* MERGEFORMAT（WPS 标准写法，PAGE 后两个空格）；域结果缓存值＝纯数字 1（横线由 numberInDash 格式渲染层绘制，文档内无空格字符）。**关键判据（2026-12-09 三次补正，最高优先）**：真页码由页码格式生成，域结果只有纯数字、搜索空格搜不到；域结果写成 '- 1 -' 带空格是手工拼接的假页码，用户人工搜多余空格时每次都能命中页码空格——据此判定为错误，禁止。run 同时写 ascii/hAnsi/cs 三种字体与 sz/szCs；文本框 WPS 保存为 mc:AlternateContent 双写（DrawingML wps:wsp + VML v:shape）。真源＝17 家学院规划清稿中真格式样本（08文法/12环境/13物理/14建筑/15共同体研究院/16马院：numberInDash＋域结果纯数字 1）",
+        "source": "用户2026-12-04口述＋2026-12-09三次指出（须带横线版/TNR4号/双空格域；16:28 曾误改域结果为 - 1 -，16:40 用户揭示判据：真格式页码域结果纯数字、搜空格搜不到，故回退）；真源＝17家学院规划清稿真格式样本 footer1.xml（pgNumType numberInDash、域 PAGE  \\* MERGEFORMAT、szCs=28、w:t=1）＋12-04《新媒体工作情况总结》"
+      }
     },
     "B": {
       "_desc": "变体（用户明确指定才走，技能不自行认文种）",

@@ -14,7 +14,7 @@ docx-format-guard · 读回自检
 """
 import json, os, sys, re
 from docx import Document
-from docx.enum.text import WD_LINE_SPACING
+from docx.enum.text import WD_LINE_SPACING, WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -116,8 +116,8 @@ def validate_param_consistency():
             print("  - " + line)
         print("怎么办：以参数单.md为准把两份数值对齐（改 params.json 或参数单.md），再重跑自检。退出码 1。")
         sys.exit(1)
-    print("[一致性校验] 两份参数关键数值一致（套A 标题22/正文16/行距28/边距3.7-3.5-2.8-2.6/缩进32；"
-          "套B 黑体22/行距30/边距3.7-3.5-2.7-2.7）。")
+    print("[一致性校验] 两份参数关键数值一致（套A 标题22不加粗/正文16两端对齐/行距30/边距3.7-3.5-2.7-2.7/"
+          "缩进2字符=32pt/段前后0/页码TNR4号带横线numberInDash+双空格MERGEFORMAT域+域结果纯数字1(无空格)；套B 黑体22/行距30/边距3.7-3.5-2.7-2.7）。")
 
 
 def eastasia_of(run):
@@ -142,11 +142,54 @@ def check(setname, docx_path):
 
     nonempty = [pp for pp in paras if pp.runs]
     if len(nonempty) < 3:
-        print("[文档结构] 未找到正文段落（需“标题＋一级标题＋至少一段正文”，实测有效段落 %d 段），"
+        print("[文档结构] 未找到正文段落（需“标题＋至少一级标题＋至少一段正文”，实测有效段落 %d 段），"
               "无法自检。怎么办：用 gen_gongwen.py 重新生成，或补全段落。退出码 1。" % len(nonempty))
         sys.exit(1)
-    title_para, h1_para = nonempty[0], nonempty[1]
-    body_paras = nonempty[2:]
+    # 多行标题：连续出现在文首、字体/字号与 title 参数一致的段都算标题（2026-12-09 用户把标题拆成3行）。
+    # 旧版只认 nonempty[0] 为标题，第2/3行被当正文 → 误报字体/字号/缩进/对齐四项 FAIL。
+    tfont = p["title"]["font"]
+    tsize = p["title"]["size_pt"]
+    title_paras = []
+    for pp in nonempty:
+        ea, sz = run_ea_and_size(pp.runs[0])
+        if ea == tfont and sz is not None and abs(sz - tsize) <= TOL_PT:
+            title_paras.append(pp)
+        else:
+            break
+    if not title_paras:
+        print("[文档结构] 文首未找到标题段（判据=%s %spt）。怎么办：按参数单设置文档标题。退出码 1。"
+              % (tfont, tsize))
+        sys.exit(1)
+    title_para = title_paras[0]
+    h1font = p["heading1"]["font"]
+    h1size = p["heading1"]["size_pt"]
+    h2 = p.get("heading2", {})
+    h2font, h2size = h2.get("font"), h2.get("size_pt")
+    # 落款段排除：末段为"YYYY年M月(D)日"即日期段，其前一非空段为部门段。
+    # 落款按 2026-12-04 用户口径有独立格式（部门左缩14.5字符、日期右对齐右空8字符），
+    # 不参与正文全量检查，否则会误判缩进不过。
+    date_re = re.compile(r'^\d{4}年\d{1,2}月\s*\d{0,2}\s*日')
+    sign_ids = set()
+    if nonempty and date_re.match(nonempty[-1].text.strip()):
+        sign_ids.add(id(nonempty[-1]))
+        if len(nonempty) >= 2:
+            sign_ids.add(id(nonempty[-2]))
+    heading1_paras, heading2_paras, body_paras = [], [], []
+    for pp in nonempty[len(title_paras):]:
+        if id(pp) in sign_ids:
+            continue
+        ea, sz = run_ea_and_size(pp.runs[0])
+        if ea == h1font and sz is not None and abs(sz - h1size) <= TOL_PT:
+            heading1_paras.append(pp)
+        elif h2font and ea == h2font and sz is not None and abs(sz - h2size) <= TOL_PT:
+            heading2_paras.append(pp)
+        else:
+            body_paras.append(pp)
+    if not heading1_paras or not body_paras:
+        print("[文档结构] 未同时找到一级标题段与正文段（实测一级标题 %d、正文 %d），"
+              "无法自检。怎么办：检查文档是否按参数单用了黑体一级标题与仿宋正文。退出码 1。"
+              % (len(heading1_paras), len(body_paras)))
+        sys.exit(1)
 
     rows = []  # (项, 判据值, 实测值, 是否通过, 备注)
 
@@ -170,20 +213,64 @@ def check(setname, docx_path):
     add("页边距(cm) 上/下/左/右", "/".join(map(str, m_expected)),
         "/".join(map(str, m_measured)), m_ok)
 
-    # —— 3) 标题（para[0]）字体/字号/加粗（D5 加粗）——
+    # —— 3) 标题（文首连续多行）字体/字号/加粗 ——
     t = p["title"]
-    ea, sz = run_ea_and_size(title_para.runs[0])
-    add("标题字体(eastAsia)", t["font"], ea, ea == t["font"])
-    add("标题字号(pt)", t["size_pt"], sz, sz is not None and abs(sz - t["size_pt"]) <= TOL_PT)
+    t_ea_meas, t_sz_meas, t_bold_meas = [], [], []
+    t_ea_ok = t_sz_ok = t_bold_ok = True
     bold_expected = bool(t.get("bold", True))
-    bold_measured = (title_para.runs[0].font.bold is True)
-    add("标题加粗", bold_expected, bold_measured, bold_measured is bold_expected)
+    for pp in title_paras:
+        ea, sz = run_ea_and_size(pp.runs[0])
+        t_ea_meas.append(ea); t_sz_meas.append(round(sz, 1) if sz is not None else 0.0)
+        bm = (pp.runs[0].font.bold is True)
+        t_bold_meas.append(bm)
+        if ea != t["font"]: t_ea_ok = False
+        if sz is None or abs(sz - t["size_pt"]) > TOL_PT: t_sz_ok = False
+        if bm is not bold_expected: t_bold_ok = False
+    add("标题字体(eastAsia)", t["font"], "/".join(map(str, t_ea_meas)), t_ea_ok,
+        note="文首连续标题段逐段全量实测（支持多行标题）")
+    add("标题字号(pt)", t["size_pt"], "/".join(map(str, t_sz_meas)), t_sz_ok)
+    add("标题加粗", bold_expected, "/".join(map(str, t_bold_meas)), t_bold_ok)
 
-    # —— 4) 一级标题（para[1]）字体/字号 ——
+    # —— 4) 一级标题（黑体段）字体/字号/缩进 ——
     h = p["heading1"]
-    ea, sz = run_ea_and_size(h1_para.runs[0])
-    add("一级标题字体(eastAsia)", h["font"], ea, ea == h["font"])
-    add("一级标题字号(pt)", h["size_pt"], sz, sz is not None and abs(sz - h["size_pt"]) <= TOL_PT)
+    h_ea_meas, h_sz_meas, h_ind_meas = [], [], []
+    h_ea_ok = h_sz_ok = h_ind_ok = True
+    h_ind_expected = h.get("first_line_indent_pt", p["body"]["first_line_indent_pt"])
+    for pp in heading1_paras:
+        ea, sz = run_ea_and_size(pp.runs[0])
+        h_ea_meas.append(ea); h_sz_meas.append(round(sz, 1) if sz is not None else 0.0)
+        fi = pp.paragraph_format.first_line_indent
+        fipt = fi.pt if fi is not None else 0.0
+        h_ind_meas.append(round(fipt, 1))
+        if ea != h["font"]: h_ea_ok = False
+        if sz is None or abs(sz - h["size_pt"]) > TOL_PT: h_sz_ok = False
+        if abs(fipt - h_ind_expected) > TOL_PT: h_ind_ok = False
+    add("一级标题字体(eastAsia)", h["font"], "/".join(map(str, h_ea_meas)), h_ea_ok,
+        note="逐段全量实测（黑体标题段）")
+    add("一级标题字号(pt)", h["size_pt"], "/".join(map(str, h_sz_meas)), h_sz_ok)
+    add("一级标题首行缩进(pt)", h_ind_expected, "/".join(map(str, h_ind_meas)), h_ind_ok,
+        note="2026-12-09用户口径：标题与正文同为2字符")
+
+    # —— 4b) 二级标题（楷体_GB2312 段）字体/字号/缩进 ——
+    if h2font:
+        h2_ea_meas, h2_sz_meas, h2_ind_meas = [], [], []
+        h2_ea_ok = h2_sz_ok = h2_ind_ok = True
+        h2_ind_expected = h2.get("first_line_indent_pt", p["body"]["first_line_indent_pt"])
+        for pp in heading2_paras:
+            ea, sz = run_ea_and_size(pp.runs[0])
+            h2_ea_meas.append(ea); h2_sz_meas.append(round(sz, 1) if sz is not None else 0.0)
+            fi = pp.paragraph_format.first_line_indent
+            fipt = fi.pt if fi is not None else 0.0
+            h2_ind_meas.append(round(fipt, 1))
+            if ea != h2font: h2_ea_ok = False
+            if sz is None or abs(sz - h2size) > TOL_PT: h2_sz_ok = False
+            if abs(fipt - h2_ind_expected) > TOL_PT: h2_ind_ok = False
+        add("二级标题字体(eastAsia)", h2font, "/".join(map(str, h2_ea_meas)) or "（无二级标题段）",
+            h2_ea_ok and bool(heading2_paras), note="2026-12-09用户口径：楷体_GB2312")
+        add("二级标题字号(pt)", h2size, "/".join(map(str, h2_sz_meas)) or "-",
+            h2_sz_ok and bool(heading2_paras))
+        add("二级标题首行缩进(pt)", h2_ind_expected, "/".join(map(str, h2_ind_meas)) or "-",
+            h2_ind_ok and bool(heading2_paras))
 
     # —— 5) 正文字体/字号/首行缩进/行距 ——
     body = p["body"]
@@ -218,6 +305,105 @@ def check(setname, docx_path):
         note="坑：2字=2×正文字号→32pt")
     add("行距(pt,EXACTLY)", body["line_spacing_pt"], "/".join(map(str, ls_meas)), ls_ok,
         note="坑1/坑3：固定值行距单位磅；rule 须=EXACTLY 而非 MULTIPLE")
+
+    # —— 6) 段前段后间距=0（2026-12-04 用户口径：不设10磅；含标题段全量）——
+    sb_ok = sa_ok = True
+    sb_meas, sa_meas = [], []
+    for pp in body_paras + heading1_paras + heading2_paras + title_paras:
+        sb = pp.paragraph_format.space_before
+        sa = pp.paragraph_format.space_after
+        sbv = sb.pt if sb is not None else 0.0
+        sav = sa.pt if sa is not None else 0.0
+        sb_meas.append(round(sbv, 1))
+        sa_meas.append(round(sav, 1))
+        if abs(sbv) > TOL_PT:
+            sb_ok = False
+        if abs(sav) > TOL_PT:
+            sa_ok = False
+    add("段前段后间距(pt)", "0/0",
+        "前:%s 后:%s" % ("/".join(map(str, sb_meas)), "/".join(map(str, sa_meas))),
+        sb_ok and sa_ok, note="2026-12-04用户口径：段前段后不设10磅")
+
+    # —— 7) 对齐：标题居中、正文两端对齐（2026-12-04 用户口径）——
+    t_align_ok = all(pp.alignment == WD_ALIGN_PARAGRAPH.CENTER for pp in title_paras)
+    add("标题对齐", "CENTER", "/".join(map(lambda x: str(x.alignment), title_paras)), t_align_ok,
+        note="文首连续标题段逐段实测")
+    tls_ok = True
+    tls_meas = []
+    for pp in title_paras:
+        tls = pp.paragraph_format.line_spacing
+        tls_pt = tls.pt if tls else None
+        tls_meas.append(tls_pt)
+        if tls_pt is None or abs(tls_pt - p["body"]["line_spacing_pt"]) > TOL_PT \
+                or pp.paragraph_format.line_spacing_rule != WD_LINE_SPACING.EXACTLY:
+            tls_ok = False
+    add("标题行距(pt,EXACTLY)", p["body"]["line_spacing_pt"], "/".join(map(str, tls_meas)), tls_ok,
+        note="2026-12-04用户口径：标题与正文同用30磅固定行距")
+    b_align_ok = all(pp.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY for pp in body_paras)
+    add("正文对齐", "JUSTIFY", str(body_paras[0].alignment), b_align_ok,
+        note="2026-12-04用户口径：两端对齐")
+
+    # —— 8) 页脚页码：numberInDash 带横线版 + TNR 4号 + PAGE \* MERGEFORMAT（2026-12-09 补正）——
+    try:
+        pn = p.get("footer_pagenum", {})
+        exp_font = pn.get("font", "Times New Roman")
+        exp_size = pn.get("size_pt", 14)
+        exp_fmt = pn.get("number_format", "numberInDash")
+        exp_field = pn.get("field", "PAGE \\* MERGEFORMAT")
+
+        # 8a) 页码格式（带横线版）——写在 sectPr 的 w:pgNumType/@w:fmt
+        sect = sec._sectPr
+        pnt = sect.find(qn('w:pgNumType'))
+        fmt_meas = pnt.get(qn('w:fmt')) if pnt is not None else None
+        add("页码格式(带横线版)", exp_fmt, fmt_meas, fmt_meas == exp_fmt,
+            note="2026-12-09用户口径：须落 sectPr w:pgNumType w:fmt=numberInDash")
+
+        # 8b) 页脚文本框内：域指令、字体(ascii/hAnsi/cs)、字号(sz/szCs)、域结果为数字
+        fp = doc.sections[0].footer.paragraphs[0] if doc.sections[0].footer.paragraphs else None
+        texts, fonts, sizes, instrs = [], [], [], []
+        if fp is not None:
+            for box in fp._element.findall('.//' + qn('w:txbxContent')):
+                texts.append(''.join(e.text or '' for e in box.iter(qn('w:t'))))
+                for e in box.iter(qn('w:instrText')):
+                    instrs.append((e.text or '').strip())
+                for r in box.iter(qn('w:r')):
+                    rpr = r.find(qn('w:rPr'))
+                    if rpr is None:
+                        continue
+                    rf = rpr.find(qn('w:rFonts'))
+                    if rf is not None:
+                        for a in ('w:ascii', 'w:hAnsi', 'w:cs'):
+                            v = rf.get(qn(a))
+                            if v: fonts.append((a, v))
+                    for tag in ('w:sz', 'w:szCs'):
+                        szel = rpr.find(qn(tag))
+                        if szel is not None:
+                            sizes.append((tag, int(szel.get(qn('w:val'))) / 2.0))
+        ptext = texts[0] if texts else ''
+        # 域指令：WPS 标准 'PAGE  \* MERGEFORMAT'（PAGE 后两个空格）是用户真源，
+        # 严格按空格数比对（只去反斜杠、去首尾空白，不折叠内部空格），单空格(旧错法)须 FAIL。
+        def _norm(s):
+            return s.replace('\\', '').strip()
+        exp_norm = _norm(exp_field)
+        field_ok = any(_norm(i) == exp_norm for i in instrs)
+        font_ok = all(v == exp_font for _, v in fonts) and bool(fonts)
+        size_ok = all(abs(v - exp_size) <= TOL_PT for _, v in sizes) and bool(sizes)
+        # 域结果（2026-12-09 16:40 三次补正，最高优先）：真页码由页码格式生成，
+        # 域结果缓存只有纯数字 '1'，横线由 numberInDash 渲染层绘制，文档内无空格字符，
+        # 故搜索空格搜不到。带空格的 '- 1 -' 是手工拼接的假页码（用户搜多余空格每次命中），
+        # 一律 FAIL。16:28 曾误把 '- 1 -' 当真源，现已回退。
+        exp_result = pn.get("field_result", "1")
+        ptext_s = ptext.strip()
+        result_ok = ptext_s.isdigit()
+        add("页码域指令", exp_field, "/".join(instrs) or "-", field_ok,
+            note="2026-12-09用户口径：WPS标准 PAGE+(2空格)+\\* MERGEFORMAT；严格空格数比较")
+        add("页码字体(ascii/hAnsi/cs)", exp_font, str(sorted(set(fonts))), font_ok)
+        add("页码字号(sz/szCs pt)", exp_size, str(sorted(set(sizes))), size_ok,
+            note="4号=14pt")
+        add("页码域结果", "%s（纯数字，无空格）" % exp_result, repr(ptext), result_ok,
+            note="2026-12-09三次补正：真格式页码域结果纯数字、搜空格搜不到；'- 1 -' 带空格是假页码 FAIL")
+    except Exception as exc:  # 页脚结构缺失时如实报 FAIL，不静默跳过
+        add("页码(格式/字体/字号)", "-", "检查异常: %s" % exc, False)
 
     return rows
 
