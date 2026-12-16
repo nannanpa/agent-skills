@@ -1,0 +1,34 @@
+{
+  "name": "@local/agent-bridge-doorbell-dsh",
+  "version": "0.3.3",
+  "private": true,
+  "description": "共享目录通讯桥的门铃：自动叫醒三态＋线程→会话绑定；新线程按活跃会话绑定，后续同线程固定投递。",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.png"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.20.0"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "files": [
+    "icon.png"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent Bridge Doorbell",
+    "description": "共享目录通讯桥的门铃：自动叫醒开＝新信自动叫醒本端会话；关＝只监听记日志、不叫醒；总开关停用＝全停。"
+  }
+}

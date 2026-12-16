@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# agent-bridge —— 单机多 agent 的零常驻通讯桥（B 档「人工投递查看器」）
+# agent-bridge —— 单机多 agent 的零常驻通讯桥（B 档文件通道＋收信保障规程）
 #
 # 规格：2026-11-27_agent-bridge分发版-核心层规格v0.2.md（2026-11-27 双方签毕定版，签前基线 c54cb10a…）
 # 协议：信格式与闸门语义由本文件自含实现（四段式＋限三＋回执即终＋转人工），不依赖包外文档。
@@ -11,6 +11,7 @@
 #   python3 bridge.py <端点名> --ws <目录>  # 临时换收件箱
 #
 # 退出码：参数/环境错 = 2（中文报错 + 怎么办）；无信、并发让路、闸门转人工 = 0。
+# 领信输出：stdout 先一行机器可读 JSON，再一行〔限趟〕软提醒（问「趟」存「封」）。
 import argparse, glob, hashlib, json, os, re, shutil, string, subprocess, sys, tempfile
 from datetime import datetime
 
@@ -25,7 +26,8 @@ HOME = os.path.expanduser("~")
 IDENT_DIR = os.path.join(HOME, ".agent-bridge")
 DEFAULT_WS = "./.bridge"
 REG_NAME = "bridge-endpoints.json"
-LIMIT = 3                    # 协商限三（一对端点往返合计）
+LIMIT_ROUNDS = 3             # 协商上限按「趟」问、按「封」存（12-14 判据：上限是配置项不是常量）
+LIMIT = LIMIT_ROUNDS * 2     # 3 趟＝6 封（一对端点往返合计；第 7 封转人工）
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,30}$")
 # 文件名：<发端>-<YYYY-MM-DD>-<主题>.<md|txt>；发端可含 `-`，故以日期段为锚
 LETTER_RE = re.compile(r"^(?P<sender>.+)-(?P<date>\d{4}-\d{2}-\d{2})-(?P<topic>[a-z0-9-]+)\.(?P<ext>md|txt)$")
@@ -47,7 +49,7 @@ def die(msg, fix):
 
 
 def say(msg):
-    """给人看的话一律走 stderr，stdout 只留给机器可读的 JSON。"""
+    """常规人话走 stderr；stdout 留给信件 JSON 与紧随其后的〔限趟〕软提醒。"""
     sys.stderr.write(msg + "\n")
 
 
@@ -218,9 +220,13 @@ def cmd_init(argv):
     except OSError as e:
         die(f"建目录失败：{ws}（{e.strerror}）", "检查父目录权限，或换一个可写目录。")
 
-    write_json(os.path.join(ws, REG_NAME), reg)
-    write_json(identity_path(local), {"slug": local, "ws": ws,
-                                      "created": datetime.now().isoformat(timespec="seconds")})
+    try:
+        write_json(os.path.join(ws, REG_NAME), reg)
+        write_json(identity_path(local), {"slug": local, "ws": ws,
+                                          "created": datetime.now().isoformat(timespec="seconds")})
+    except OSError as e:
+        die(f"写注册表/身份文件失败：{e.strerror}",
+            "检查收件箱目录与 ~/.agent-bridge 的写权限后重跑 init。")
 
     gi = os.path.join(os.getcwd(), ".gitignore")
     try:
@@ -408,7 +414,7 @@ def cmd_receive(slug, argv):
         seen, has_receipt = count_gate(ws, me, sender, thread)
 
         if seen >= LIMIT:
-            to_human(path, name, "第 4 封超限（协商限三）")
+            to_human(path, name, f"第 {seen + 1} 封超限（限 {LIMIT_ROUNDS} 趟＝{LIMIT} 封）")
             continue
         if has_receipt and mtype != "回执":
             to_human(path, name, "该端点对的线程已终结")
@@ -417,7 +423,7 @@ def cmd_receive(slug, argv):
             to_human(path, name, "请示只发本端负责人")
             continue
         if seen == LIMIT - 1 and mtype == "派发":
-            to_human(path, name, "第 3 封只能是终结/回执")
+            to_human(path, name, f"第 {LIMIT} 封只能是终结/回执")
             continue
 
         stamp = datetime.now().strftime("%H%M%S")
@@ -440,6 +446,10 @@ def cmd_receive(slug, argv):
             "n": seen + 1,
             "body": body,
         }, ensure_ascii=False))
+        # 软提醒：本封已移入 claimed/，按「线程＋端点对」累计已领封数；对上位「趟」问、下位「封」存。
+        used_letters = seen + 1
+        used_rounds = (used_letters + 1) // 2
+        print(f"〔限趟〕本线程已用 {used_rounds}/{LIMIT_ROUNDS} 趟（{used_rounds * 2}/{LIMIT} 封）；末封请以〔回执〕收尾")
         sys.exit(0)                                # 一轮只投一封
 
     sys.exit(0)

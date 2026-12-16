@@ -97,15 +97,14 @@ o=$(python3 "$B" 2>&1); rc=$?
 chk $rc 2 "已配置裸跑 exit 2"
 echo "$o" | grep -q '已登记：' && ok "打印已登记端点" || no "没打印"
 
-echo "== G 闸门（协议 §4）"
+echo "== G 闸门（协议 §4；限 3 趟＝6 封）"
 rm -f .bridge/a/*.md .bridge/claimed/* .bridge/pending-人工/*
-letter ".bridge/a" "b-2026-11-27-g1.md" g1 派发
-letter ".bridge/a" "b-2026-11-27-g2.md" g1 派发
-letter ".bridge/a" "b-2026-11-27-g3.md" g1 终结
-letter ".bridge/a" "b-2026-11-27-g4.md" g1 派发
-for i in 1 2 3 4; do python3 "$B" a >/dev/null 2>/tmp/eg; done
-[ "$(ls .bridge/claimed | wc -l | tr -d ' ')" = "3" ] && ok "前 3 封领走" || no "前 3 封数不对"
-[ "$(ls .bridge/pending-人工 | wc -l | tr -d ' ')" = "1" ] && ok "第 4 封转人工" || no "第 4 封未拦"
+for i in 1 2 3 4 5; do letter ".bridge/a" "b-2026-11-27-g$i.md" g1 派发; done
+letter ".bridge/a" "b-2026-11-27-g6.md" g1 终结
+letter ".bridge/a" "b-2026-11-27-g7.md" g1 派发
+for i in 1 2 3 4 5 6 7; do python3 "$B" a >/dev/null 2>/tmp/eg; done
+[ "$(ls .bridge/claimed | wc -l | tr -d ' ')" = "6" ] && ok "前 6 封领走（3 趟＝6 封）" || no "前 6 封数不对"
+[ "$(ls .bridge/pending-人工 | wc -l | tr -d ' ')" = "1" ] && ok "第 7 封转人工" || no "第 7 封未拦"
 
 rm -f .bridge/a/*.md .bridge/claimed/* .bridge/pending-人工/*
 letter ".bridge/a" "b-2026-11-27-r1.md" g2 派发
@@ -115,11 +114,40 @@ for i in 1 2 3; do python3 "$B" a >/dev/null 2>/tmp/eg; done
 [ "$(ls .bridge/pending-人工 | wc -l | tr -d ' ')" = "1" ] && ok "回执后新信转人工" || no "回执未终结"
 
 rm -f .bridge/a/*.md .bridge/claimed/* .bridge/pending-人工/*
-letter ".bridge/a" "b-2026-11-27-d1.md" g3 派发
-letter ".bridge/a" "b-2026-11-27-d2.md" g3 派发
-letter ".bridge/a" "b-2026-11-27-d3.md" g3 派发
-for i in 1 2 3; do python3 "$B" a >/dev/null 2>/tmp/eg; done
-[ "$(ls .bridge/pending-人工 | wc -l | tr -d ' ')" = "1" ] && ok "第 3 封派发被拦" || no "第 3 封派发未拦"
+for i in 1 2 3 4 5; do letter ".bridge/a" "b-2026-11-27-d$i.md" g3 派发; done
+letter ".bridge/a" "b-2026-11-27-d6.md" g3 派发
+for i in 1 2 3 4 5 6; do python3 "$B" a >/dev/null 2>/tmp/eg; done
+[ "$(ls .bridge/claimed | wc -l | tr -d ' ')" = "5" ] && ok "前 5 封领走" || no "前 5 封数不对"
+[ "$(ls .bridge/pending-人工 | wc -l | tr -d ' ')" = "1" ] && ok "第 6 封派发被拦（末封只能是终结/回执）" || no "末封派发未拦"
+
+echo "== R 软提醒（问趟存封；stdout 追加一行〔限趟〕）"
+rm -f .bridge/a/*.md .bridge/claimed/* .bridge/pending-人工/*
+letter ".bridge/a" "b-2026-11-27-s1.md" s1 派发
+o=$(python3 "$B" a 2>/dev/null)
+l2=$(printf '%s\n' "$o" | sed -n '2p')
+chk "$l2" "〔限趟〕本线程已用 1/3 趟（2/6 封）；末封请以〔回执〕收尾" "首封软提醒 1/3 趟（2/6 封）"
+printf '%s\n' "$o" | sed -n '1p' | python3 -c 'import json,sys; json.load(sys.stdin)' >/dev/null 2>&1 \
+  && ok "首行仍是合法 JSON" || no "首行 JSON 被破坏"
+printf '%s\n' "$o" | grep -q '限三' && no "软提醒仍用「限三」字样" || ok "软提醒不用带数字命名"
+
+letter ".bridge/a" "b-2026-11-27-s2.md" s2 派发
+o=$(python3 "$B" a 2>/dev/null)
+l2=$(printf '%s\n' "$o" | sed -n '2p')
+chk "$l2" "〔限趟〕本线程已用 1/3 趟（2/6 封）；末封请以〔回执〕收尾" "其它线程不抬计数（反例）"
+
+printf '〔线程〕s2\n〔类型〕派发\n' > ".bridge/claimed/000000__to__c__b-2026-11-27-otherpair.md"
+letter ".bridge/a" "b-2026-11-27-s2b.md" s2 派发
+o=$(python3 "$B" a 2>/dev/null)
+l2=$(printf '%s\n' "$o" | sed -n '2p')
+chk "$l2" "〔限趟〕本线程已用 1/3 趟（2/6 封）；末封请以〔回执〕收尾" "别的端点对不计（反例）"
+
+rm -f .bridge/a/*.md .bridge/claimed/* .bridge/pending-人工/*
+for i in 1 2 3 4 5; do letter ".bridge/a" "b-2026-11-27-e$i.md" e1 派发; done
+letter ".bridge/a" "b-2026-11-27-e6.md" e1 回执
+o=""
+for i in 1 2 3 4 5 6; do o=$(python3 "$B" a 2>/dev/null); done
+l2=$(printf '%s\n' "$o" | sed -n '2p')
+chk "$l2" "〔限趟〕本线程已用 3/3 趟（6/6 封）；末封请以〔回执〕收尾" "末封软提醒 3/3 趟（6/6 封）"
 
 echo
 echo "结果：PASS=${pass} FAIL=${fail}   临时目录=${T}"

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent Bridge Doorbell",
+    "description": "Doorbell for the shared-directory bridge: auto-wake on = new mail wakes this endpoint's session; off = listen and log only, no wake; master switch off = stop everything."
+  }
+}
