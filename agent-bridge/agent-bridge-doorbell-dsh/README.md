@@ -45,7 +45,7 @@
 | `test/verify-thread.mjs` | v0.3.3 真跑反查：首封绑定落盘、切走仍投绑定、绑定消失改绑＋提醒、多线程不串台、种子迁移 |
 | `cordis.patch.yml` | **bundle 层的模板**，不含绝对路径与端点名；本机实际值写在宿主 profile 的 patch 层 |
 | `CHANGELOG.md` | 每版改了什么 |
-| `package.json` | `@local/agent-bridge-doorbell-dsh`；Host＋Client，无需构建；依赖 `@deepseek-ai/schemastery` |
+| `package.json` | npm 发布名 `agent-bridge-doorbell-dsh`（本地开发安装为 `@local/agent-bridge-doorbell-dsh`）；Host＋Client，无需构建；依赖 `@deepseek-ai/schemastery` |
 | `locale/*.json` | 插件页显示名统一为英文 `Agent Bridge Doorbell`；描述栏保留中文/英文说明（zh／en） |
 
 ## 本端与收件箱怎么定（v0.2.0）
@@ -74,7 +74,7 @@
 
 ```yaml
 - id: agent-bridge-doorbell-dsh
-  name: "@local/agent-bridge-doorbell-dsh"
+  name: "agent-bridge-doorbell-dsh"
   config:
     endpoint: <本端端点名>   # 与 bridge.py init 时填的一致
     mode: observe           # observe｜active
@@ -104,11 +104,19 @@
 
 ## 怎么装
 
-Plugins 面板「Add plugin」或 `plugin_manager` 指向本目录。
+**① npm 官方源（推荐）**：DSH → 插件 → 添加插件 → 安装源选 npm 官方源 → 输入 `agent-bridge-doorbell-dsh`。
 
-DSH 侧实测走的是 `package.json` 的 `dsh.profile.bundles` ＋ pnpm link（软链到本目录），改源码即时生效，只需重载插件。
+**② 中国镜像源**：镜像对官方源有同步延迟（几分钟到几小时），搜不到时切官方源或稍后再试。
 
-Host 半侧依赖 `@deepseek-ai/schemastery`；本目录已装好依赖。若 `node_modules` 被清掉，在本目录跑一次 `pnpm install`。
+**③ GitHub 自定义地址**：安装源选自定义地址，输入：
+
+```
+github:nannanpa/agent-skills#path:agent-bridge/agent-bridge-doorbell-dsh
+```
+
+（实测可装；走整仓 clone，约 2 分钟。适合 npm 两个源都不可达的场景。）
+
+**④ 开发者本地安装**：插件管理器指向本目录（软链安装，改源码即时生效，重载插件即用）。Host 半侧依赖 `@deepseek-ai/schemastery`；若 `node_modules` 被清掉，在本目录跑一次 `pnpm install`。
 
 ## 怎么验证（observe 阶段）
 
@@ -120,7 +128,7 @@ Host 半侧依赖 `@deepseek-ai/schemastery`；本目录已装好依赖。若 `n
 
 ## 怎么切 active
 
-插件页 → 打开 `@local/agent-bridge-doorbell-dsh`（标题 `Agent Bridge Doorbell`）→ 找到写着 `agent-bridge-doorbell-dsh` 的那一行，点行名（行名右侧有 › 箭头）进入该行行页 → 把「自动叫醒」开关拨到开。拨动即写、无需另点保存（`mode` 是 volatile 字段，不重载插件）。
+插件页 → 打开本插件（标题 `Agent Bridge Doorbell`）→ 找到写着 `agent-bridge-doorbell-dsh` 的那一行，点行名（行名右侧有 › 箭头）进入该行行页 → 把「自动叫醒」开关拨到开。拨动即写、无需另点保存（`mode` 是 volatile 字段，不重载插件）。
 
 备用：profile patch 层改 `mode: active`（volatile 字段，改动即热更；未热更时再重载插件）。
 

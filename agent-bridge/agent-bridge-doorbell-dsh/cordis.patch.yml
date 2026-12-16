@@ -7,7 +7,7 @@
 # 路径改了只改 identity（重跑 bridge.py init），插件不用跟着改。
 - insert:
     - id: agent-bridge-doorbell-dsh
-      name: '@local/agent-bridge-doorbell-dsh'
+      name: 'agent-bridge-doorbell-dsh'
       config:
         endpoint: ''           # 本端端点名，须与 bridge.py init 时填的一致；空＝本机仅一个 identity 时自动采用，多个则报错不挂铃
         mode: observe          # observe｜active；默认 observe，可在插件页配置里拨自动叫醒

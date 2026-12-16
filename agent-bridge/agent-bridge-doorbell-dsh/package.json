@@ -1,8 +1,7 @@
 {
-  "name": "@local/agent-bridge-doorbell-dsh",
+  "name": "agent-bridge-doorbell-dsh",
   "version": "0.3.3",
-  "private": true,
-  "description": "共享目录通讯桥的门铃：自动叫醒三态＋线程→会话绑定；新线程按活跃会话绑定，后续同线程固定投递。",
+  "description": "共享目录通讯桥的门铃（DSH 端插件）：新信自动叫醒三态 + 线程到会话自动绑定。",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -29,6 +28,30 @@
     "dsh": "^0.3.0-rc.2"
   },
   "files": [
-    "icon.png"
-  ]
+    "README.md",
+    "CHANGELOG.md",
+    "icon.png",
+    "package.json",
+    "cordis.patch.yml",
+    "index.js",
+    "logic.js",
+    "client.js",
+    "locale/",
+    "test/",
+    "thread-bindings.seed.json"
+  ],
+  "homepage": "https://github.com/nannanpa/agent-skills/tree/main/agent-bridge/agent-bridge-doorbell-dsh",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nannanpa/agent-skills.git",
+    "directory": "agent-bridge/agent-bridge-doorbell-dsh"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "agent-bridge",
+    "doorbell",
+    "plugin"
+  ],
+  "license": "MIT"
 }
