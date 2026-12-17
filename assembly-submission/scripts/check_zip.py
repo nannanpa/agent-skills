@@ -270,4 +270,13 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # 非常规异常兜底：不支持的压缩方式/坏目录等不能把 traceback 甩给使用者。
+    # 已知分支（文件不存在/权限/坏 zip/加密）上面已各自 die()，这里只接"没想到"的。
+    try:
+        sys.exit(main())
+    except (NotImplementedError, RuntimeError, OSError, ValueError) as e:
+        print(f"[E-UNEXPECTED] 机检遇到未预期的输入，未出结论：{type(e).__name__}: {e}")
+        print("  这不是'包没问题'，是本次没检完——别据此交付。")
+        print("  处置：换原始包重打（Python zipfile），或把该包与提示报给维护者；")
+        print("  不要在解压端改设置绕过。复现可加 --json 看读到哪一步。")
+        sys.exit(1)

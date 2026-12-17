@@ -11,6 +11,8 @@ check_view.py · 单文件 HTML 视图静态验收（Agent 使用盘点 · 验�
 
 --bars 格式 "value:max" 逗号分隔，验每根柱 width% ≈ value/max×100（容差 0.15%）。
 退出码：0 全过；1 有失败（逐条列出）；2 参数格式错（不抛栈）。
+柱宽只认带 class="bar"（或 --bar-class 指定）元素的 style width:%，
+不会把容器 width% 混进柱宽序列；详见 SKILL.md「错误码与修正引导」节。
 """
 
 import argparse
@@ -78,12 +80,37 @@ def parse_bars(items):
     return out
 
 
-def check_bars(s, bars, failures):
-    """每根柱：从 style="width:X%" 里找百分比，与 value/max×100 比对。
-    bars 为 [(value, max), ...]，按出现顺序对应页面里 bar 填充条的先后。"""
-    widths = [float(m) for m in re.findall(r'width:\s*([0-9.]+)%', s)]
+def collect_bar_widths(s):
+    """只收集柱宽元素的 width%，不把容器/版式的 width% 混进来。
+
+    判据：带 class="bar"（可含附加类）的元素上的 style 里的 width:N% 才算柱宽。
+    样例用 <span class="bar" style="width:...">；若页面换了标记，用 --bar-class 指定。
+    抓不到带标记的柱宽时返回空列表，由调用方提示改用 --bar-class，不静默拿全页 width 顶替
+    （全页 findall 曾会把 .track{width:100%} 这类容器宽度当柱宽，导致整列错位）。
+    """
+    hits = re.findall(
+        r'class="[^"\s]*bar[^"\s]*"[^>]*style="[^"]*width:\s*([0-9.]+)%',
+        s, re.I
+    )
+    return [float(x) for x in hits]
+
+
+def check_bars(s, bars, failures, bar_class="bar"):
+    """每根柱：宽% ≈ value/max×100。只取柱元素，按出现顺序对应 --bars。"""
+    if bar_class != "bar":
+        hits = re.findall(
+            r'class="[^"\s]*' + re.escape(bar_class) + r'[^"\s]*"[^>]*style="[^"]*width:\s*([0-9.]+)%',
+            s, re.I
+        )
+        widths = [float(x) for x in hits]
+    else:
+        widths = collect_bar_widths(s)
+    if not widths:
+        fail(f"没找到柱宽元素（class 含 {bar_class} 的 style width:%）；"
+             f"若你的页面用了别的类名，用 --bar-class 指定，别让脚本拿全页 width 猜", failures)
+        return
     if len(widths) < len(bars):
-        fail(f"页面 width% 只有 {len(widths)} 个，少于 --bars 的 {len(bars)} 个", failures)
+        fail(f"柱宽元素只有 {len(widths)} 个，少于 --bars 的 {len(bars)} 个", failures)
         return
     for i, (v, mx) in enumerate(bars):
         if mx <= 0:
@@ -100,6 +127,8 @@ def main():
     p.add_argument("html")
     p.add_argument("--numbers", default="", help="逗号分隔关键数字")
     p.add_argument("--bars", default="", help='逗号分隔 "value:max"')
+    p.add_argument("--bar-class", default="bar",
+                   help='柱宽元素的 class 关键字（默认 bar）；页面用别的类名时改这里')
     args = p.parse_args()
 
     try:
@@ -114,7 +143,8 @@ def main():
     check_anchors(s, failures)
     check_numbers(s, args.numbers.split(","), failures)
     if args.bars:
-        check_bars(s, parse_bars([b for b in args.bars.split(",") if b]), failures)
+        check_bars(s, parse_bars([b for b in args.bars.split(",") if b]), failures,
+                   bar_class=args.bar_class)
 
     if failures:
         print(f"✗ {len(failures)} 项未过：")

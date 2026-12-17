@@ -2,12 +2,14 @@
 // 用法: node xhs_login_sms.js <手机号> <笔记URL>
 // 流程: 自动填号+发码 → 截图 → 轮询 /tmp/xhs_code.txt 取验证码 → 填入登录 → 读笔记
 const fs = require('fs');
-const { chromium, PROFILE } = require('./_deps.js');
+const { chromium, PROFILE, findBrowser, guiUnavailable } = require('./_deps.js');
 
 const PHONE = process.argv[2];
 const NOTE = process.argv[3];
 const CODE_FILE = '/tmp/xhs_code.txt';
-const EDGE = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge';
+const EDGE = findBrowser(true);
+if (!EDGE) { console.error('未找到本机 Edge/Chrome（可设 EDGE_PATH 或 BROWSER_PATH），无法启动'); process.exit(3); }
+if (guiUnavailable()) { console.error('NO_GUI 小红书登录需前台有头浏览器，当前无图形界面（Linux 无 DISPLAY）；请在有桌面的机器运行，或直接提供笔记原文'); process.exit(7); }
 if (!PHONE || !NOTE) { console.error('usage: node xhs_login_sms.js <phone> <noteUrl>'); process.exit(1); }
 try { fs.unlinkSync(CODE_FILE); } catch (e) {}
 

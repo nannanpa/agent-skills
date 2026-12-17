@@ -3,19 +3,15 @@
 // 说明: 真浏览器执行页面 JS，只监听页面自己发出的 aweme/detail 请求；不构造请求、不逆向签名。
 const fs = require('fs');
 const path = require('path');
-const { chromium } = require('./_deps.js');
+const { chromium, findBrowser } = require('./_deps.js');
 
 const id = process.argv[2];
 const outdir = process.argv[3] || process.cwd();
 if (!id || !/^\d+$/.test(id)) { console.error('usage: node douyin_detail.js <numeric_aweme_id> [outdir]'); process.exit(1); }
 
-// 浏览器候选：本机 Chrome → Edge → 报错
-const CANDIDATES = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-];
-const exe = CANDIDATES.find(p => fs.existsSync(p));
-if (!exe) { console.error('未找到本机 Chrome/Edge，无法启动'); process.exit(3); }
+// 浏览器候选：跨平台探测（Chrome 优先 → Edge → 报错），见 _deps.js
+const exe = findBrowser(false);
+if (!exe) { console.error('未找到本机 Chrome/Edge（已探测 macOS/Windows/Linux；可用 BROWSER_PATH 指定路径），无法启动'); process.exit(3); }
 
 (async () => {
   const browser = await chromium.launch({

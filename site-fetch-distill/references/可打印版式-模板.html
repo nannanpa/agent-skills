@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>（主题标题）· 可打印阅读版模板</title>
+<!--
+  site-fetch-distill · 可打印阅读版式模板（2026-12-09 立）
+  用法：替换全部〔〕占位与示例段；分节按内容自然断点，4–8 节为宜；
+  口径注意：这是"给人读的成品"——修 ASR 错字、专名统一、引文回原典核对，
+  但讲述者口气/案例/俏皮话原样保留（双口径与讹变三型见 转写与整理.md §九）。
+  样例实证：高中社会化启蒙（3 页 A4）/ 白发如新倾盖如故（1 页 A4）。
+-->
+<style>
+  :root {
+    --ink: #1a1a1a; --muted: #555; --paper: #fff;
+    --line: #d8d2c4; --accent: #8a6d3b; --box-bg: #faf7ef;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+    color: var(--ink); background: #eee;
+    line-height: 1.9; font-size: 15px;
+  }
+  .page {
+    width: 210mm; min-height: 297mm; margin: 0 auto 24px;
+    background: var(--paper); padding: 22mm 20mm;
+    box-shadow: 0 2px 12px rgba(0,0,0,.15);
+  }
+  header.doc-head {
+    text-align: center; border-bottom: 3px double var(--ink);
+    padding-bottom: 18px; margin-bottom: 28px;
+  }
+  h1 { font-size: 26px; letter-spacing: 2px; margin-bottom: 10px; }
+  .subtitle { font-size: 13px; color: var(--muted); line-height: 1.8; }
+  .meta {
+    font-size: 12px; color: var(--muted); border: 1px solid var(--line);
+    background: var(--box-bg); padding: 8px 14px; margin: 14px 0 0;
+    text-align: left; line-height: 1.8;
+  }
+  h2 {
+    font-size: 18px; letter-spacing: 1px; margin: 34px 0 14px;
+    padding-left: 10px; border-left: 5px solid var(--accent);
+  }
+  h2 .no { font-size: 13px; color: var(--accent); margin-right: 8px; font-family: Georgia, serif; }
+  p { text-indent: 2em; margin-bottom: 10px; text-align: justify; }
+  p.dialog { text-indent: 0; padding-left: 2em; color: #333; }
+  .quote {
+    margin: 14px 0; padding: 10px 18px;
+    border-left: 3px solid var(--line); font-size: 14.5px; color: #333;
+  }
+  .quote b { color: var(--accent); }
+  .takeaway {
+    border: 1.5px dashed var(--accent); background: var(--box-bg);
+    padding: 12px 16px; margin: 18px 0 6px; font-size: 14px;
+  }
+  .takeaway .label { font-weight: bold; color: var(--accent); letter-spacing: 2px; margin-right: 6px; }
+  .takeaway ul { margin: 6px 0 0 1.6em; }
+  .takeaway li { margin-bottom: 4px; text-align: justify; }
+  .summary { page-break-before: always; }
+  .summary-item { display: flex; gap: 14px; margin-bottom: 16px; page-break-inside: avoid; }
+  .summary-item .idx {
+    flex: 0 0 30px; height: 30px; border-radius: 50%;
+    background: var(--ink); color: #fff; display: flex;
+    align-items: center; justify-content: center;
+    font-family: Georgia, serif; font-size: 15px; margin-top: 3px;
+  }
+  .summary-item .txt b { display: block; font-size: 15px; margin-bottom: 3px; }
+  .summary-item .txt { font-size: 14px; text-align: justify; }
+  .source-note, .footer-note {
+    margin-top: 30px; padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--muted); line-height: 1.8;
+  }
+  @media print {
+    body { background: #fff; }
+    .page { box-shadow: none; margin: 0; width: auto; min-height: auto; padding: 10mm 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="doc-head">
+    <h1>〔标题：原视频主题或金句〕</h1>
+    <div class="subtitle">〔一句话副题：这篇讲什么、给谁读〕—— 〔作者〕视频文字整理版</div>
+    <div class="meta">
+      <b>来源</b>：〔平台〕博主「〔作者名〕」<br>
+      <b>标题</b>：〔原视频标题/文案首行〕（〔原话题标签〕）<br>
+      <b>时长</b>：〔mm:ss〕　<b>数据</b>：〔赞〕赞 / 〔转发〕转发 / 〔收藏〕收藏 / 〔评论〕评论<br>
+      <b>原文链接</b>：〔短链或完整链接〕　<b>整理日期</b>：〔YYYY-MM-DD〕（供个人学习打印，完整内容版权归原作者）
+    </div>
+  </header>
+
+  <!-- 按 4–8 节组织；每节末配一个划重点框 -->
+  <h2><span class="no">一</span>〔节标题：内容自带的章节优先用自带的〕</h2>
+  <p>〔保留讲述者口气的正文段；引文用 .quote 块并核对原典后标注出处；对话用 p.dialog〕</p>
+  <div class="takeaway"><span class="label">划重点</span>〔本节可带走的一两句判据/做法，写给读者不是写给学者〕</div>
+
+  <h2><span class="no">二</span>〔节标题〕</h2>
+  <p>〔……〕</p>
+  <div class="takeaway"><span class="label">划重点</span>〔……〕</div>
+
+  <!-- 最后一张版面：一页总结 -->
+  <div class="page">
+    <div class="summary">
+      <h2><span class="no">附</span>一页总结：这篇视频到底讲了什么</h2>
+      <div class="summary-item"><div class="idx">1</div><div class="txt"><b>〔要点标题〕</b>〔一两句展开，每条能回指正文某节〕</div></div>
+      <div class="summary-item"><div class="idx">2</div><div class="txt"><b>〔要点标题〕</b>〔……〕</div></div>
+      <div class="footer-note">
+        整理说明：本稿由视频语音转写整理而来，保留作者讲述的原话与口气，仅修正转写错别字（〔列出修了哪几类〕）并按主题分节；引文已核对原典（〔列出核对项〕）。完整原文版权归〔作者〕所有，本稿仅打印自用。<br>
+        来源：〔平台＋链接〕｜ 抓取转写日期：〔YYYY-MM-DD〕
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

@@ -1,9 +1,9 @@
 ---
 name: site-fetch-distill
 display_name: 站点提萃
-description: "给一条链接，按站点形态走该站最省力的一条已实测通路，把站内公开的正文、结构化数据与媒体取回，再提炼成可落盘的知识点或文稿。已实测覆盖 B站/公众号/飞书/知乎/视频号/小红书/抖音/快手/红果 9 类完整通路（红果含真人短剧与漫剧，share 短链 SSR 直出整剧字段＋MP4）；爱奇艺/优酷/芒果 TV 作品页为'文本元数据探测级'（curl 两 UA 取 title/meta/剧情，视频流未取得），腾讯视频作品页为'真浏览器元数据级'（Edge 扩展渲染出真 title/评分/演员/追剧日历，未登录即可读；视频流未取），微博 `/p/` 位置页为'真浏览器＋登录元数据级'（真 title/简介/互动数/动态正文；视频流未取）。西瓜网页端无登录入口，但分享出口走抖音域短链，拿到 `v.douyin.com` 链接直接走抖音通路（MP4 可下）。HiPDA 论坛已拆为独立技能。命令与判据详见 references/通路库.md 速查表：默认 UA／爬虫 UA 触发 SSR／iframe 接口直取／真浏览器渲染取 innerText／监听 XHR 抓媒体／短信登录态复用。含'别死磕清单'与通用提炼模板。边界：只处理站内公开内容；不破解、不伪造指纹、不碰滑块、不批量；需要登录才能看的，用你本人的登录态（扫码，或你提供手机号并口述验证码，脚本代填该验证码），不代填密码。"
+description: "给一条链接，按站点形态走最省力的已实测通路，取回站内公开正文/结构化数据/媒体并提炼成可落盘的知识点或文稿。覆盖 9 类完整通路（B站/公众号/飞书/知乎/视频号/小红书/抖音/快手/红果，含真人短剧与漫剧）＋长视频/微博元数据级（腾讯/爱奇艺/优酷/芒果/微博，视频流未取）。命令与判据见 references/通路库.md：默认UA／爬虫UA触发SSR／接口直取／真浏览器渲染／监听XHR抓媒体／短信登录态复用。含别死磕清单与通用提炼模板。边界：只处理站内公开内容；不破解、不伪造指纹、不碰滑块、不批量；需登录的用你本人登录态，不代填密码。"
 agent_created: true
-version: 1.0.0
+version: 1.1.0
 ---
 
 # 站点提萃（取回正文 → 提炼知识点）
@@ -27,6 +27,15 @@ version: 1.0.0
 
 ## 1 · 按站点形态选路径（先认形态，再选路）
 
+**怎么触发／怎么调用（集中放这里，不必翻正文）**：
+
+| 项 | 说明 |
+|---|---|
+| 触发说法 | 「取一下这个链接」「把这条 XX 的内容提炼出来」「站点提萃」「抓这个作品」「这篇文章/视频讲了什么」——给链接或站点名即可 |
+| 输入 | 一条公开链接（完整 URL 或带域名的短链）；或用户直接贴的正文/截图（见 §7 末「无链接场景」） |
+| 参数 | 脚本统一 `<url> [输出路径]`；输出路径缺省时各脚本走自己的 /tmp 默认名，见 §8 自检清单 |
+| 关键触发词 | 站点提萃、取回、提炼、通路、正文、媒体下载、转写；9 类站点的域名/路径形状在下方速查表 |
+| 调用入口 | `cd ~/.workbuddy/skills/site-fetch-distill/scripts`，按速查表选脚本；本技能不自动后台运行 |
 **"层"只标成本，不是递进流程**——按站点形态直接选已实测最省力的那条，不从①挨个试；不对形态就从头试＝浪费。
 
 | 站点形态 | 最省力路径 | 关键做法 | 实测 |
@@ -37,7 +46,7 @@ version: 1.0.0
 | 快手作品 `v.kuaishou.com/<code>` | ① 默认抓取＋短链展开 | `kuaishou_fetch.js`：302→移动分享页 SSR，文案/作者/互动数/MP4 直出 | 12-05，两条短链均通 |
 | 知乎专栏/回答 | ④ 真浏览器 | `grab_page_text.js` 渲染后取 innerText（curl 两层 403） | 12-05，6193 字 |
 | 视频号短链 `weixin.qq.com/sph/<id>` | ④ 真浏览器（文字） | 同上，渲染出文案/作者/日期/互动数；视频流拿不到 | 12-05，8370/6175/3852/676 |
-| 抖音作品 | ④ 真浏览器＋转写 | `douyin_detail.js` 监听 XHR 抓 detail→play_addr 下 MP4→AudioTranscribe | 12-02／12-05 |
+| 抖音作品 | ④ 真浏览器＋转写 | `douyin_detail.js` 监听 XHR 抓 detail→play_addr 下 MP4→AudioTranscribe | 12-02／12-05；12-09 复跑两条＋92MB/14.5min 长视频转写一次成功 |
 | 抖音图文（无口播） | ④ 真浏览器＋抽帧 | 同上 + `extract_frames.swift` 抽帧视觉转录 | 12-05 |
 | 爱奇艺作品页 `iqiyi.com/v_<id>.html` | ② 爬虫 UA（探测级） | Googlebot 397KB 真 title，JSON-LD/`__NUXT__` 出剧情全文；**视频流无** | 12-05，1 条 |
 | 优酷作品页 `v.youku.com/v_show/id_<b64>.html` | ① 默认 UA（探测级） | 默认 UA 真 title，Googlebot 反成空壳——**别一刀切** | 12-05，1 条 |
@@ -51,6 +60,22 @@ version: 1.0.0
 **成本层含义**（选路时只看这一列）：①默认抓取／②爬虫 UA 触发 SSR／③正文在 iframe 时直取接口／④真浏览器（渲染取正文、监听 XHR、或复用本人登录态）／⑤转写与抽帧整理。
 **核心判断**：先看"拿到的是不是壳"。壳的特征与各站失败信号见 `references/失败信号与别死磕.md`——识别错了会白跑三轮。
 
+**未知站点兜底决策树**（速查表没有的站点，按序走，命中即停；每步都先判"是不是壳"）：
+
+```
+新链接 → ① 默认 UA + 爬虫 UA 各 curl 一次
+          ├─ 拿到真 title/正文 → 按文本类提炼（转写与整理.md §七）
+          └─ 空壳/验证页 → ②
+       ② 看分享出口：复制出来的链接是否落到已知域（ douyin / kuaishou / 微信 / novelquickapp ...）
+          ├─ 是 → 按该已知域的通路走（西瓜→抖音即此例）
+          └─ 否 → ③
+       ③ 上真浏览器渲染（grab_page_text.js / 用户本人登录态）
+          ├─ 渲染出正文 → 按文本类提炼
+          └─ 撞验证页/登录墙 → 停，见失败信号清单 §「遇到环境异常即停」，请用户提供原文
+```
+
+**不做的**：不为单个未知站点写专用脚本、不破验证码、不伪造指纹；三条都空就如实报"取不到"，让用户提供原文。
+
 ## 2 · 实测通路（命令与判据在速查表）
 
 完整命令、前置条件、失败时换哪条，一律查 `references/通路库.md` 的「站点速查」与 A–G 节；本节只给骨架：
@@ -61,7 +86,8 @@ version: 1.0.0
 - **通路 D（知乎/视频号）**：`scripts/grab_page_text.js <url>` 渲染后取 innerText；403 站与 SPA 壳只有它能救。
 - **通路 E（小红书）**：`scripts/xhs_login_sms.js <手机号> <笔记URL>` 一个会话走完 发码→等用户口述验证码→填码→登录→读正文；已登录后续读用 `scripts/xhs_read.js <笔记URL>`。硬约束见速查表 §F。
 - **通路 F（快手）**：`scripts/kuaishou_fetch.js <短链>` 一层拿 SSR 文案＋MP4 直链，比抖音省事。
-- **转写整理**：`AudioTranscribe <mp4>` 吃 MP4 直接出带时间戳文本；返回空＝无口播，走 `scripts/extract_frames.swift` 抽帧视觉转录。提炼模板见 `references/转写与整理.md`。
+- **转写整理**：`AudioTranscribe <mp4>` 吃 MP4 直接出带时间戳文本（92MB/14.5min 长视频实测一次成功，不必切片）；返回空＝无口播，走 `scripts/extract_frames.swift` 抽帧视觉转录。提炼模板见 `references/转写与整理.md`。
+- **可打印阅读版（给家人/孩子的成品件）**：在 .md 提炼件之外另出一档 A4 可打印 HTML——保留口气逐字稿＋主题分节＋节末「划重点」＋一页总结＋页脚来源/版权/抓取日期。版式模板与 ASR 修正口径见 `references/可打印版式-模板.html` 与 `references/转写与整理.md` §九。
 
 > HiPDA 论坛的登录态自动填充、GBK、作者发帖索引等通路已独立为 `hipda-extract` 技能，本技能不维护、不再列条目。
 
@@ -72,7 +98,7 @@ version: 1.0.0
 3. **数字抖音号≠uid≠sec_uid**：`/user/<数字号>` 直接 404；`share/user/<数字号>` 只回空壳。要用户主页得用 `sec_uid` 链接。
 4. **分享页固定壳**：`from_ssr=1` 的分享页 `_SSR_DATA.data` 为 `{}`；只有爬虫 UA 才能拿到 meta（标题/作者/点赞/封面/iframe 地址）。
 5. **风控跳转**：短链 302 中间可能插验证页；跟随重定向时看最终 URL 是否含目标 ID，不含就停。
-6. **转写工具吃 MP4 即可**：不必先抽音频；13MB/3 分钟视频一次成功。
+6. **转写工具吃 MP4 即可**：不必先抽音频；13MB/3 分钟视频一次成功，92MB/14.5 分钟长视频同样一次成功（12-09 实测），不必切片。
 7. **ASR 返回空 ＝ 无口播，不等于没内容**：纯图文/幻灯片类视频内容全在画面。转空就抽帧：`scripts/extract_frames.swift`（AVFoundation，本机无 ffmpeg 时可用），多抽几帧覆盖每个转场，再对帧做视觉转录。判据：连续两帧完全相同＝静态页，只需一帧。
 8. **转场动画会叠帧**：抽帧可能抽到两页叠加的中间态，仓库名/文字会重影。多抽点位（间隔 ≤2s），转录时标"疑为遮挡误读"，使用前用层名去原始来源核。
 9. **「环境异常／完成验证」页＝风控信号，先换链接形态再判死**：公众号短链默认 UA 即可拿全文；老形态 `/s?__biz=&mid=&idx=&sn=` 会被拦。处置顺序：换短链 → 仍拦则停，不伪造指纹、不碰滑块。
@@ -89,7 +115,8 @@ version: 1.0.0
 
 - **单条视频**：全文逐字稿（按视频自带章节或时间戳分节）＋作品类四件套（骨架/钩子/情绪/迁移）＋数据（点赞/收藏/评论/分享）＋来源信息。
 - **单篇文档/图文帖**：正文全文（保留标题层级）＋通用文本提炼模板（见 `references/转写与整理.md` 第七节）＋来源 URL 与抓取日期。
-- 文件命名：`<作者或标题>-<主题>-提炼.md`；媒体文件同名保留（便于复核）。
+- **可打印阅读版（2026-12-09 新增，给家人/孩子的成品件）**：A4 可打印 HTML——保留讲述者口气的逐字稿（仅修 ASR 错字、引文回原典核对）＋按主题分节＋节末「划重点」虚线框＋末页一页总结＋页脚来源 URL／作者／数据／版权声明／抓取转写日期。版式骨架抄 `references/可打印版式-模板.html`，修正口径见 `references/转写与整理.md` §九；注意这是"给人读的成品"，与"存证的转写件"口径不同（见 §九双口径）。
+- 文件命名：`<作者或标题>-<主题>-提炼.md`；媒体文件同名保留（便于复核）。可打印版命名 `<主题>-<受众>-可打印版.html`。
 
 ## 5 · FAQ
 
@@ -135,6 +162,8 @@ version: 1.0.0
 - **微博 `/p/<page_id>` 位置/机构页**：curl 撞 Sina Visitor；走 Edge 扩展扫码登录→真 title/简介（类型·地点）/热图·赞·热议数/"此地动态"微博正文（作者·时间·来源·互动数）。**`/p/` 不是单条微博作品页**，后者形态 `weibo.com/<uid>/<bid>` 未测；视频流未取。
 - **西瓜视频**：别在网页端找登录（只有 APP 下载页）。用户给 `v.douyin.com/...` 分享链接→按抖音那条走：302 取 aweme_id→`douyin_detail.js`→`video.play_addr.url_list` 下 MP4（12-08 实测 50.5MB 首条即成功）。用户口述"西瓜拷贝首选抖音一键登录"，字节系内容互通。
 - **红果短剧**：用户给 `novelquickapp.com/s/<code>` 分享链接→`hongguo_fetch.js` 一条命令出剧名/简介/集数/互动数/作者/MP4 直链，再按需下载转写。真人短剧与漫剧两种落地页同脚本覆盖。**注意红果的链接是它自己域的短链，不是抖音域**——别按西瓜那套往抖音通路上套。
+- **短链展开（通用）**：拿到短链先看落到哪个域再选通路，别按发出端的 App 名猜。`v.douyin.com/...`→抖音 detail；`v.kuaishou.com/...`→`kuaishou_fetch.js`；`novelquickapp.com/s/<code>`→红果（**自带域，不是抖音域**）；微信 `mp.weixin.qq.com` 短链→公众号正文。展开时记下 302 后的 `final_url`，判据里要用到它——打不开时先看落地页形态是否变了，别急着判"站点挂了"。
+- **无链接场景（用户直接贴文本/截图）**：没有链接也能用本技能的提炼能力——直接按 `references/转写与整理.md §七` 的通用文本模板走六件套（来源三行里的 URL 写"用户直接提供"），截图里的文字先转录再提炼。这类输入不调用任何抓取脚本，也不产生"取回"的产物。
 
 ## 8 · 脚本自检清单（改脚本或换机后逐条跑）
 
@@ -145,10 +174,17 @@ version: 1.0.0
 | `douyin_detail.js` | `node douyin_detail.js 7703859825985326336` | 打印 desc「对！你说得太对了！」、作者「设计师阿哲」、duration 176700、赞 6836/收藏 4806/评论 38；落盘 `aweme_detail.json` 含 `play_addr.url_list` |
 | `grab_page_text.js` | `node grab_page_text.js 'https://zhuanlan.zhihu.com/p/2088265189233779592' /tmp/z.txt`（实测样本《DeepSeek 弹性计算 (DSec)》，2026-12-08 验 6717 字；**旧样本 p/714689429 已删文，别再用**） | `/tmp/z.txt` 非空、含文章标题与正文段落（curl 同链接两层 403 属预期，不是脚本坏） |
 | `kuaishou_fetch.js` | `node kuaishou_fetch.js 'https://v.kuaishou.com/JPn9GmYa' /tmp/ks.json` | `/tmp/ks.json` 含 caption「反诈"神曲"炸场！双胞胎节带你边玩边防骗」、author「公安部新闻传媒」、view_count 56877、like_count 1305、mp4_count 4 |
-| `hongguo_fetch.js` | `node hongguo_fetch.js 'https://novelquickapp.com/s/qprWHqAD_5E/' /tmp/hg.json` | `/tmp/hg.json` 的 `page_type`＝漫剧、`title`＝「卿本红尘却相宜」、`serial_count`＝103、`category`＝古装、`play_cnt`＝3456 万级、`play_url` 为 `v3-share.qznovel.com` 直链；下载后 `file` 是 ISO Media MP4。真人短剧用 `s/YcEDtQ8jnS4/` 验 `pugc_data.author` 分支 |
-| `xhs_login_sms.js` | `node xhs_login_sms.js '<本人手机号>' '<笔记URL>'`（需用户口述验证码） | 同会话发码/填码/登录/读正文；`/tmp/xhs_note_final.txt` 含导航「首页/发布/通知/我」＋笔记正文段落；**只看 cookie 或「创作中心」字样不算过** |
+| `hongguo_fetch.js` | `node hongguo_fetch.js 'https://novelquickapp.com/s/qprWHqAD_5E/' /tmp/hg.json` | `/tmp/hg.json` 的 `page_type`＝漫剧、`title`＝「卿本红尘却相宜」、`serial_count`＝103、`category`＝古装、`play_cnt`＝3456 万级、`play_url` 为 `v3-share.qznovel.com` 直链；下载后 `file` 是 ISO Media MP4。真人短剧用 `s/YcEDtQ8jnS4/` 验 `pugc_data.author` 分支与 serial_count_text=中文串／serial_count=解析整数 |
+| `xhs_login_sms.js` | `node xhs_login_sms.js '<本人手机号>' '<笔记URL>'`（需用户口述验证码） | 同会话发码/填码/登录/读正文；`/tmp/xhs_note_sms.txt` 含导航「首页/发布/通知/我」＋笔记正文段落；**只看 cookie 或「创作中心」字样不算过** |
 | `xhs_read.js` | `node xhs_read.js '<用户当场分享的笔记URL>' /tmp/xhs_reread.txt`（**分享链接里的 `xsec_token` 短时效必过期——12-08 实证：11-19 的样本 19 天后 token 失效，写死的链接不能当自检样本，每次用当场分享的新链接**） | 输出非空且含笔记正文段落；headless 撞 300012 即改用前台模式。**须核对读到的是 URL 指定那条**：目标笔记打不开时页面会静默跳首页推荐流，脚本照样抓到"一条笔记"的正文＋评论区（12-08 实证），不作数 |
 | `extract_frames.swift` | `swift extract_frames.swift /tmp/ks_video.mp4 frame 0.5 2 4 6` | 落盘多张 `frame*.png`，无 ffmpeg 依赖；连续两帧相同可减点 |
 
 - 转写另测：`AudioTranscribe <mp4>` 应有非空文本；返回空则按 §3 坑清单第 7 条（无口播）走抽帧转录流程。
-- **废弃脚本不进自检清单**：`scripts/README.md` 标为「探路遗留」的四个 xhs 脚本只作参考，勿运行、勿当现行版。
+- **废弃脚本已移出包（2026-12-17）**：四个探路 xhs 脚本与 frame_*.png 运行残留已移到本机留档区，不随包分发；`scripts/README.md` 保留说明。`aweme_detail.json` 是 douyin_detail.js 的产物名，不受影响。
+
+> 📦 **v1.1.0（2026-12-17）**——取回链路与易用性增强版。
+>
+> **取回更可靠**：`hongguo_fetch.js`／`kuaishou_fetch.js` 取页失败自动重试 3 次（退避 600ms／1200ms），重试耗尽报 `CODE_RETRY_EXHAUSTED` 并非零退出；解析后页面过短或关键字段全空报 `CODE_EMPTY_RESULT`——两种情况都不写产物，杜绝静默写空文件。统一退出码表扩到 0–7，见 `references/失败信号与别死磕.md §六`。
+> **跨机可用**：浏览器可执行文件改为三平台自动探测（macOS/Windows/Linux），可用 `BROWSER_PATH`／`EDGE_PATH`／`CHROME_PATH` 覆盖；小红书脚本在无图形界面时明确报 `NO_GUI`（exit 7），不在无 GUI 环境硬开 headless。
+> **文档与数据契约**：红果 `serial_count` 拆为整数集数＋文本两字段、`og_media_url` 更名为 `og_page_url`（名实相符）；xhs 输出路径书写对齐脚本；frontmatter description 压缩防截断；4 个废弃探路脚本与运行残留移出包。
+> **用起来更顺**：§1 新增调用方式/触发词速查与「未知站点兜底决策树」，§7 补短链展开通则与无链接场景，`转写与整理.md` 的通用提炼模板开放了无链接入口。
