@@ -126,4 +126,4 @@ python3 scripts/judge.py --mode skill --root <语料目录> --skills ~/.workbudd
 - `references/FAQ.md` — 九问：未判≠净增、可复现性、场合口径、门槛选择、三模式分工等。
 - `references/场景示例.md` — 三模式各一完整场景＋反例＋边界速查。
 
-> 权属说明：本技能著作权人为马斌（自然人）。DSH 与 WB 均为生产环境，非独立权利主体；本节与 references/ 三件同为著作权人名下成果。
+> 作者：马斌（nannanpa），于 macOS WorkBuddy 与 DeepSeek Harness 环境协同开发。
