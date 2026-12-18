@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-rule-miner 体检脚本：规则库「向内查」四项只读健康检查（版本读自 _meta.json）。
+rule-miner 体检脚本：规则库「向内查」四项只读健康检查（版本读自 SKILL.md frontmatter）。
 
 设计目的（2026-12-01 首跑后固化）：把 SKILL.md §四 的四项判据、阈值、条目切分、
 规范化口径全部写进本脚本，**换一个 agent 实现也得到完全一致的结果**——
@@ -39,42 +39,53 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-# ---- 版本：单一真源＝_meta.json（2026-12-05 B 案；见 CHANGELOG 3.0.1 补记）----
-# 本脚本不再自带版本字面量。升版只改 _meta.json 一处，文档与脚本自动同源。
+# ---- 版本：单一真源＝SKILL.md frontmatter（2026-12-18 a 案，修 3.2.0 评审 blocker ③）----
+# _meta.json 降级为安装态记录（SkillHub 安装时写入），不再当开发版本真源——
+# 开发版领先已发库（攒批）是常态，拿安装态当真源必然三分叉。
+# 升版只改 SKILL.md frontmatter 一处；发版安装后 _meta.json 自然跟上。
 _SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_SKILL_PATH = os.path.join(_SKILL_DIR, "SKILL.md")
 _META_PATH = os.path.join(_SKILL_DIR, "_meta.json")
 
 
-def _load_version():
-    """从 _meta.json 取 version。取不到即硬退出，**绝不 fallback 到写死值**：
-    fallback 会把「版本失联」静默伪装成正常，正是 3.0.0 升版漏改脚本常量、
-    而自检断言又把旧值钉死、校验器反而证明旧值正确的根因。"""
-    try:
-        with open(_META_PATH, encoding="utf-8") as f:
-            v = json.load(f).get("version", "")
-    except Exception as e:
-        sys.stderr.write(f"FATAL: 读不到 {_META_PATH} 的版本：{e}\n")
-        sys.exit(6)
-    if not re.match(r"^\d+\.\d+\.\d+$", str(v)):
-        sys.stderr.write(f"FATAL: _meta.json version 非法：{v!r}\n")
-        sys.exit(6)
-    return v
-
-
-_VERSION = _load_version()
-
-
 def _doc_version():
-    """读 SKILL.md frontmatter 的 version。frontmatter 是静态 YAML、无法从 _meta 继承，
-    只能靠比对来防漂移——3.0.0 升版正是这里与脚本常量同时漏改、而无人比对。"""
-    path = os.path.join(_SKILL_DIR, "SKILL.md")
+    """读 SKILL.md frontmatter 的 version（开发版单一真源）。
+    frontmatter 是静态 YAML，升版漏改靠 audit 的安装态关系检查来防。"""
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(_SKILL_PATH, encoding="utf-8") as f:
             head = f.read(4096)
     except Exception:
         return None
     m = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$", head, re.M)
     return m.group(1) if m else None
+
+
+def _load_version():
+    """从 SKILL.md frontmatter 取 version。取不到即硬退出，**绝不 fallback 到写死值**：
+    fallback 会把「版本失联」静默伪装成正常，正是 3.0.0 升版漏改脚本常量、
+    而自检断言又把旧值钉死、校验器反而证明旧值正确的根因。"""
+    v = _doc_version()
+    if v is None:
+        sys.stderr.write(f"FATAL: 读不到 {_SKILL_PATH} frontmatter 的 version（缺失或不可读）\n")
+        sys.exit(6)
+    return v
+
+
+def _install_version():
+    """读 _meta.json 的 version（安装态记录）。缺文件／缺字段返回 None——
+    安装记录缺失不是错误（便携场景可能没有），只在有记录时参与回退检查。"""
+    try:
+        return json.load(open(_META_PATH, encoding="utf-8")).get("version") or None
+    except Exception:
+        return None
+
+
+def _vkey(v):
+    """'3.2.0' → (3,2,0)：版本序比较。"""
+    return tuple(int(x) for x in v.split("."))
+
+
+_VERSION = _load_version()
 
 
 # ---- 判据常量：与 SKILL.md §四 同值，改一处必须同步另一处 ----
@@ -259,8 +270,12 @@ def _selftest() -> int:
     def check(name, cond):
         checks.append((name, bool(cond)))
 
-    check("版本号形态合法（读自 _meta.json，不再写死）", bool(re.fullmatch(r"\d+\.\d+\.\d+", _VERSION)))
-    check("SKILL.md frontmatter 与 _meta.json 同源", _doc_version() == _VERSION)
+    check("版本号形态合法（读自 SKILL.md frontmatter，不再写死）", bool(re.fullmatch(r"\d+\.\d+\.\d+", _VERSION)))
+    _iv = _install_version()
+    check("SKILL.md 版本 ≥ 安装态 _meta.json（==已发态；>攒批领先态；<为回退异常）",
+          _iv is None or _vkey(_doc_version()) >= _vkey(_iv))
+    check("版本关系判定反查：3.2.0>3.1.4 且 3.1.3<3.1.4",
+          _vkey("3.2.0") > _vkey("3.1.4") and _vkey("3.1.3") < _vkey("3.1.4"))
     check("阈值常量与文档同值",
           (J_THRESHOLD, R_THRESHOLD, SIM_MIN_BYTES, MEM_TARGET_BYTES // 1024,
            FENCE_WARN_BYTES // 1024, FENCE_MAX_BYTES // 1024, NARR_MIN_BYTES, NARR_MIN_SIGNALS)
@@ -321,9 +336,13 @@ def main() -> None:
         sys.exit(_selftest())
 
     doc_v = _doc_version()
-    if doc_v != _VERSION:
-        print(f"⚠ 版本不同源：SKILL.md frontmatter={doc_v!r} vs _meta.json={_VERSION!r}"
-              "（升版漏改其一；本脚本一律以 _meta.json 为准）", file=sys.stderr)
+    iv = _install_version()
+    if iv and doc_v and _vkey(doc_v) < _vkey(iv):
+        print(f"⚠ 版本回退异常：SKILL.md={doc_v!r} < 安装态 _meta.json={iv!r}"
+              "（开发版低于已安装版，疑似误回退）", file=sys.stderr)
+    elif iv and doc_v and _vkey(doc_v) > _vkey(iv):
+        print(f"ℹ️ 开发版领先安装态：SKILL.md={doc_v} > _meta.json={iv}"
+              "（攒批属已知态，发版安装后 _meta 自然同步）", file=sys.stderr)
 
     mem = Path(args.mem).expanduser() if args.mem else default_mem()
     fence = Path(args.fence).expanduser() if args.fence else default_fence()

@@ -22,24 +22,26 @@ import tempfile
 from pathlib import Path
 from datetime import date
 
-# ---- 版本：单一真源＝_meta.json（2026-12-05 B 案；见 CHANGELOG 3.0.1 补记）----
-# 本脚本不再自带版本字面量。升版只改 _meta.json 一处，文档与脚本自动同源。
+# ---- 版本：单一真源＝SKILL.md frontmatter（2026-12-18 a 案，修 3.2.0 评审 blocker ③）----
+# _meta.json 降级为安装态记录，不再当开发版本真源。升版只改 SKILL.md frontmatter 一处。
 _SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_META_PATH = os.path.join(_SKILL_DIR, "_meta.json")
+_SKILL_PATH = os.path.join(_SKILL_DIR, "SKILL.md")
 
 
 def _load_version():
-    """从 _meta.json 取 version。取不到即硬退出，**绝不 fallback 到写死值**：
+    """从 SKILL.md frontmatter 取 version。取不到即硬退出，**绝不 fallback 到写死值**：
     fallback 会把「版本失联」静默伪装成正常，正是 3.0.0 升版漏改脚本常量、
     而自检断言又把旧值钉死、校验器反而证明旧值正确的根因。"""
     try:
-        with open(_META_PATH, encoding="utf-8") as f:
-            v = json.load(f).get("version", "")
+        with open(_SKILL_PATH, encoding="utf-8") as f:
+            head = f.read(4096)
+        m = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$", head, re.M)
+        v = m.group(1) if m else None
     except Exception as e:
-        sys.stderr.write(f"FATAL: 读不到 {_META_PATH} 的版本：{e}\n")
+        sys.stderr.write(f"FATAL: 读不到 {_SKILL_PATH} 的版本：{e}\n")
         sys.exit(6)
-    if not re.match(r"^\d+\.\d+\.\d+$", str(v)):
-        sys.stderr.write(f"FATAL: _meta.json version 非法：{v!r}\n")
+    if not v:
+        sys.stderr.write(f"FATAL: {_SKILL_PATH} frontmatter 缺 version\n")
         sys.exit(6)
     return v
 
