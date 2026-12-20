@@ -3,7 +3,7 @@
 
 PASS 行由 verify.main() 的真验产表生成，不再手写；故意写错汇总必须 exit 1。
 """
-import tempfile, sys
+import tempfile, sys, re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -62,10 +62,31 @@ def main():
         if rc == 0:
             for s, i in rows:
                 print('  [PASS] %s  %d = %d' % (s, len(i), len(i)))
-            print('[PASS] 冒烟实跑通过：逐项对齐，无漏加漏减')
+            print('[PASS] 正向冒烟通过：逐项对齐，无漏加漏减')
         else:
             print('E_COUNT_MISMATCH: 验产未通过（见上表），demo 不报 PASS')
-        return rc
+            return rc
+
+        # 反向用例：把第一个源文件的汇总条数故意 +1，验产必须 exit 1
+        print('[步骤5] 反向用例（故意写错汇总，验产必须 exit 1）：')
+        bad_lines = summary.read_text(encoding='utf-8').splitlines()
+        first_src = rows[0][0]
+        wrong = []
+        for ln in bad_lines:
+            m = re.match(r'^(\|\s*%s\s*\|\s*)(\d+)(\s*\|)$' % re.escape(first_src), ln)
+            if m:
+                ln = m.group(1) + str(int(m.group(2)) + 1) + m.group(3)
+            wrong.append(ln)
+        bad_summary = root / '汇总表_写错.md'
+        bad_summary.write_text('\n'.join(wrong) + '\n', encoding='utf-8')
+        rc_bad = verify.main([str(mid), str(bad_summary), '--out', str(root / '验产表_写错.md')])
+        expect_bad_rc = 1
+        if rc_bad == expect_bad_rc:
+            print('[PASS] 反向用例通过：故意写错 %s 的条数，验产 exit %d 且不报 PASS' % (first_src, expect_bad_rc))
+        else:
+            print('[FAIL] 反向用例失效：故意写错后验产 rc=%d（期望 %d）' % (rc_bad, expect_bad_rc))
+            return 9
+        return 0
 
 
 if __name__ == '__main__':

@@ -14,6 +14,27 @@ from pathlib import Path
 SRC_RE = re.compile(r'^# 源文件：(.+)$')
 MARK_RE = re.compile(r'^\[(?:P\d+|T[^\]]+R\d+|页\d+|L\d+)\]\s*(.*)$')
 
+# 落盘保护：输出路径被占用/只读时的统一兜底（错误码在文档、脚本、回执三处同名）
+OUT_FALLBACK_CODE = 'E_OUT_FALLBACK'
+
+
+def safe_write(path, text):
+    """写文本到 path；被占用或只读时另存同目录 _验产版_<原名> 并打印兜底路径。
+    返回实际落盘路径；两次都失败则抛 PermissionError（由调用方报明确错误码）。"""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        p.write_text(text, encoding='utf-8')
+        return p
+    except (PermissionError, OSError):
+        fallback = p.with_name('_验产版_' + p.name)
+        try:
+            fallback.write_text(text, encoding='utf-8')
+            print('%s: 目标文件被占用或只读，已另存：%s' % (OUT_FALLBACK_CODE, fallback))
+            return fallback
+        except (PermissionError, OSError) as e:
+            raise PermissionError('目标与备用路径均不可写（%s）：%s' % (fallback, e))
+
 
 def load_middle(mid):
     """返回 [(源文件名, [(标记后正文), ...]), ...]，一个中间文件一条。"""
@@ -69,6 +90,8 @@ def main():
 
     lines = ['# 汇总表', '']
     if args.key:
+        print('提醒：--key 按字段聚合的汇总表只作展示/上报，不能直接交给 verify.py 逐源验产'
+              '（验产按源文件名核对）；需验产请改用不传 --key 的清单式汇总。')
         buckets = aggregate_key(rows, args.key)
         lines.append('| %s | 条数 |' % args.key)
         lines.append('|---|---:|')
@@ -83,10 +106,12 @@ def main():
         lines += ['', '合计 %d 源 / %d 条' % (len(rows), sum(len(i) for _, i in rows))]
 
     report = '\n'.join(lines) + '\n'
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(report, encoding='utf-8')
-    print('汇总表已写入：' + str(out))
+    try:
+        written = safe_write(args.out, report)
+    except PermissionError as e:
+        print('E_OUT_FALLBACK: 汇总表目标与备用路径均不可写：%s' % e, file=sys.stderr)
+        return 4
+    print('汇总表已写入：' + str(written))
     print(report)
     return 0
 

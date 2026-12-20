@@ -5,6 +5,27 @@ from pathlib import Path
 
 SRC_RE = re.compile(r'^# 源文件：(.+)$')
 
+# 落盘保护：输出路径被占用/只读时的统一兜底（错误码在文档、脚本、回执三处同名）
+OUT_FALLBACK_CODE = 'E_OUT_FALLBACK'
+
+
+def safe_write(path, text):
+    """写文本到 path；被占用或只读时另存同目录 _验产版_<原名> 并打印兜底路径。
+    返回实际落盘路径；两次都失败则抛 PermissionError（由调用方报明确错误码）。"""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        p.write_text(text, encoding='utf-8')
+        return p
+    except (PermissionError, OSError):
+        fallback = p.with_name('_验产版_' + p.name)
+        try:
+            fallback.write_text(text, encoding='utf-8')
+            print('%s: 目标文件被占用或只读，已另存：%s' % (OUT_FALLBACK_CODE, fallback))
+            return fallback
+        except (PermissionError, OSError) as e:
+            raise PermissionError('目标与备用路径均不可写（%s）：%s' % (fallback, e))
+
 
 def load_summary(path):
     """汇总文件支持两种格式：① '源文件名 | 条目数' ② 纯 markdown 列表（按源文件分组）。"""
@@ -67,14 +88,18 @@ def main(argv=None):
 
         report = '\n'.join(lines) + '\n'
         if args.out:
-            Path(args.out).write_text(report, encoding='utf-8')
-            print('验产表已写入：' + args.out)
+            written = safe_write(args.out, report)
+            print('验产表已写入：' + str(written))
         print(report)
         if bad:
             print('E_COUNT_MISMATCH: %d 个源文件未对齐（见上表）' % len(bad), file=sys.stderr)
             return 1
         print('[PASS] 全部对齐，验产通过')
         return 0
+    except PermissionError as e:
+        # 落盘失败单独报码，不被下方宽泛 except 包装成 E_VERIFY_FAIL 掩盖真实原因
+        print('E_OUT_FALLBACK: 验产表目标与备用路径均不可写：%s' % e, file=sys.stderr)
+        return 4
     except Exception as e:
         print('E_VERIFY_FAIL: %s: %s' % (type(e).__name__, e), file=sys.stderr)
         return 3

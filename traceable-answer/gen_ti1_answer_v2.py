@@ -32,6 +32,12 @@ OUT = r'样例答卷-单段版.docx'
 # 错误码 → 退出码（一一对应，消息均不带 traceback）
 ERR_EXIT = {'E_DEP_MISSING': 4, 'E_SRC_NOT_FOUND': 2, 'E_OUT_LOCKED': 3,
             'E_KEY_NOT_FOUND': 5, 'E_CASE_FILE': 6}
+# 提交版去蓝核扫兜底：内部守护码，不占 ERR_EXIT 五项契约，仅在核扫异常时非零退出
+SUBMIT_SCAN_EXIT = 7
+
+
+class SubmitBlueLeftError(Exception):
+    """提交版去蓝读回核扫仍发现蓝色 run（内部守护，非 ERR_EXIT 五项契约）。"""
 
 HERE = Path(__file__).resolve().parent
 BLACK = RGBColor(0, 0, 0) if RGBColor else None
@@ -60,7 +66,7 @@ CASES = [
             ('该教师从参与团队课题的科研骨干，成长为能够独立主持前沿方向国家级项目的课题负责人。', 'n'),
         ],
         mods=[
-            '单段体例：原文内容按“研究方向—培育过程—研究成果—社会影响—培育前后对比”顺序合并为一个自然段（六个案例统一执行，下同），行文顺序与原文基本一致；',
+            '单段体例：原文内容按“研究方向—培育过程—研究成果—社会影响—培育前后对比”顺序合并为一个自然段（{N}个案例统一执行，下同），行文顺序与原文基本一致；',
             '压缩删减：删去原文中研究内容、创新性等重复表述，全文压缩至500字以内；',
             '补充完善：段首“青年教师甲”及“培育过程中/研究成果方面/社会影响方面/培育前后对比显示”等段内过渡词为编写时新增（正文红色标注）；',
             '案例标题为编写时自拟（各案例同）。',
@@ -306,7 +312,7 @@ def build(paragraphs, total_src, cases, submit=False):
     p.paragraph_format.line_spacing_rule = WD_LINE_SPACING.EXACTLY
     p.paragraph_format.line_spacing = Pt(24)
     set_run(p.add_run('题目：'), '黑体', 14, bold=True)
-    set_run(p.add_run('请列举所在学校6项在本年度该培育专项组织实施中，培育支持青年教师提升科研创新能力的'
+    set_run(p.add_run(f'请列举所在学校{n_pick}项在本年度该培育专项组织实施中，培育支持青年教师提升科研创新能力的'
                       '代表性典型性案例：明确主要研究方向、研究成果、社会影响以及培育前后对比等内容'
                       '（案例应与该培育专项支持有直接关联性，写明培育的过程）。（每个案例不超过500字）'), '仿宋', 14)
 
@@ -357,7 +363,9 @@ def build(paragraphs, total_src, cases, submit=False):
         add_body_para(doc, c['body'])
         counts[c['no']] = n_chars
         for i, m in enumerate(c['mods'], start=1):
-            add_note(doc, m, prefix='【修改说明%d】' % i if len(c['mods']) > 1 else '【修改说明】')
+            # 体例说明中的案例数用 {N} 占位，按本次选取数动态替换，换题不留旧数字
+            add_note(doc, m.replace('{N}', str(n_pick)),
+                     prefix='【修改说明%d】' % i if len(c['mods']) > 1 else '【修改说明】')
 
     Path(OUT).parent.mkdir(parents=True, exist_ok=True)
     doc.save(OUT)
@@ -371,27 +379,45 @@ def build(paragraphs, total_src, cases, submit=False):
     return counts, located, total
 
 
+def iter_all_paragraphs(container):
+    """遍历正文段落与表格（含嵌套）单元格段落——去蓝删除与读回核扫共用同一覆盖集。"""
+    for para in container.paragraphs:
+        yield para
+    for table in container.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                yield from iter_all_paragraphs(cell)
+
+
 def strip_blue_and_save(doc, out_path):
-    """删除所有蓝色楷体 run（出处/修改说明），黑字与红字原样保留；核扫断言蓝 run=0。"""
+    """删除所有蓝色楷体 run（含表格内），黑字与红字原样保留；
+    删除去蓝后变空的正文段落（表格单元格内段落不动，避免破坏表格结构）；
+    读回核扫断言蓝 run=0，覆盖正文＋表格。"""
     removed = 0
-    for para in doc.paragraphs:
+    for para in iter_all_paragraphs(doc):
         for run in list(para.runs):
             c = run.font.color
             if c is not None and c.rgb is not None and str(c.rgb) == str(BLUE):
                 run._element.getparent().remove(run._element)
                 removed += 1
+    # 删空段：仅正文顶级段落，标题自身 space_before/space_after 已提供分段间距
+    emptied = 0
+    for para in list(doc.paragraphs):
+        if not para.text.strip():
+            para._element.getparent().remove(para._element)
+            emptied += 1
     doc.save(out_path)
-    # 核扫：读回提交版，断言蓝 run=0
+    # 核扫：读回提交版，覆盖正文＋表格，断言蓝 run=0
     chk = Document(out_path)
     remain = 0
-    for para in chk.paragraphs:
+    for para in iter_all_paragraphs(chk):
         for run in para.runs:
             c = run.font.color
             if c is not None and c.rgb is not None and str(c.rgb) == str(BLUE):
                 remain += 1
     if remain:
-        raise RuntimeError('E_SUBMIT_BLUE_LEFT: 提交版仍有 %d 个蓝 run' % remain)
-    print(f'  去蓝核扫：移除 {removed} 个蓝 run，读回剩余 0 个（OK）')
+        raise SubmitBlueLeftError('提交版仍有 %d 个蓝 run' % remain)
+    print(f'  去蓝核扫：移除 {removed} 个蓝 run、{emptied} 个空段，读回剩余 0 个（OK，含表格）')
 
 
 def main(argv=None):
@@ -427,11 +453,17 @@ def main(argv=None):
         _stage = 'out'
         counts, located, total = build(paragraphs, len(paragraphs), cases, submit=args.submit)
     except (PackageNotFoundError, FileNotFoundError) as e:
+        if _stage == 'cases':
+            print('E_CASE_FILE: 案例文件不存在或不可读：%s' % e, file=sys.stderr)
+            return ERR_EXIT['E_CASE_FILE']
         if _stage == 'out':
             print('E_OUT_LOCKED: 输出路径不可写：%s' % e, file=sys.stderr)
             return ERR_EXIT['E_OUT_LOCKED']
         print('E_SRC_NOT_FOUND: %s' % e, file=sys.stderr)
         return ERR_EXIT['E_SRC_NOT_FOUND']
+    except SubmitBlueLeftError as e:
+        print('E_SUBMIT_BLUE_LEFT: %s' % e, file=sys.stderr)
+        return SUBMIT_SCAN_EXIT
     except (PermissionError, OSError) as e:
         print('E_OUT_LOCKED: 输出路径不可写或被占用，请关闭已打开的 Word 或换 --out 路径：%s' % e, file=sys.stderr)
         return ERR_EXIT['E_OUT_LOCKED']
