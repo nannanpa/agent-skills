@@ -49,10 +49,15 @@ async function run(name, { identities = {}, endpoint = '', letters = {} }) {
     writeFileSync(join(LOG_DIR, `${slug}.identity`), JSON.stringify({ slug, ws, created: new Date().toISOString() }));
   }
 
+  // v0.5.0：无绑定新线程会新建，不再选“唯一候选”→ 端点测试预先绑定 t → MAIN。
+  writeFileSync(join(LOG_DIR, 'thread-bindings.json'),
+    `${JSON.stringify({ schema: 1, seedVersion: '0.3.3', bindings: { t: MAIN } })}\n`);
+
   const woken = [];
   const agent = {
     id: MAIN,
     status: 'idle',
+    session: { id: MAIN, header: { id: MAIN, cwd: ws } },
     followup: (m) => woken.push(m),
     steer: (m) => woken.push(m),
   };

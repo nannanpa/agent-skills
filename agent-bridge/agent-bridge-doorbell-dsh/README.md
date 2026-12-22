@@ -1,54 +1,84 @@
-# agent-bridge 门铃插件 · README（v0.3.3）
+# agent-bridge 门铃插件 · README（v0.5.0）
 
-**定位**：共享目录通讯桥的「门铃」——发现**本端**收件箱有新信 → 叫醒**本端会话**；**协议不在这里**（限三／类型／回执即终全在邮差 `bridge.py` 与发信方）。默认交付＝`mode: observe`，只写日志不叫醒；可在插件页把自动叫醒拨到开（`mode: active`）。
+**定位**：共享目录通讯桥的「门铃」——发现**本端**收件箱有新信 → 叫醒**本端会话**；**协议不在这里**（限三／类型／回执即终全在邮差 `bridge.py` 与发信方）。默认交付＝`mode: observe`（只写日志不叫醒）。
 
-**两条边界分开说，别混成一条：**
+**两条边界分开说：**
 
 | 维度 | 是否通用 | 依据 |
 |---|---|---|
 | **哪些端点** | 通用 | 不预设端点对，本端名由 `bridge.py init` 的记录给定 |
-| **哪些宿主** | **只限 DeepSeek Harness（DSH）** | 插件依赖宿主 API：`agent/turn-stopping`、`ctx.agents.list()`、`agent.steer/followup`。没有这套服务的端（例如 WB）**装不上、也不会响** |
+| **哪些宿主** | **只限 DeepSeek Harness（DSH）** | 依赖宿主 API：`agent/turn-stopping`、`ctx.agents.list()`、`agent.steer/followup`。没有这套服务的端（例如 WB）装不上、也不会响 |
 
-**WorkBuddy（WB）端目前没有门铃，但宿主是开得了口子的。** 分清两件事：
+## 三种状态（把话说全：长说明在这里，不贴在开关旁）
 
-- `bridge.py` 是零常驻的一次性脚本，`SKILL.md` 明写「不做宿主注入，不假设任何 Stop hook……当前无宿主 hook，脚本不会被自动拉起」——**这是设计选择，不是能力缺失**。
-- WB 有 `Stop` 钩子（触发时机＝Agent 完成响应时），且 **`Stop` 退出码 2 时 stderr 会注入到下一条消息**，即“事件＋注入”两个口子都在。缺的是第三个口子——枚举会话并定向注入（DSH 有 `ctx.agents.list()` ＋ `steer(id)`，WB 只能影响刚结束的这一轮）。所以 WB 上做得出「单会话门铃」，做不出「叫醒任意会话」。配置文件在 `~/.codebuddy/settings.json`。
-
-
-
-## 三种状态：总开关 × 自动叫醒
-
-插件页的开关分两层，作用不同：
-
-| 总开关（整包/本行 启用/停用） | 自动叫醒（该行配置页） | 行为 |
+| 外层插件总开关（整包启用/停用） | 自动叫醒（插件详情页第一眼） | 行为 |
 |---|---|---|
 | 开 | 开（`mode: active`） | 有新信 → 自动叫醒本端会话 |
-| 开 | 关（`mode: observe`） | **人工提醒模式**：不自动叫醒、不弹窗，只写 `~/.agent-bridge/doorbell.log`，由人决定何时处理 |
-| 关 | 任意 | 插件不运行：不叫醒、不监听、不记日志；自动叫醒状态保留 |
+| 开 | 关（`mode: observe`） | **人工转收信**：只监听 + 写 `~/.agent-bridge/doorbell.log`，不自动叫醒、不弹窗；人自己收信 |
+| 停用 | 任意 | 插件不运行：不叫醒、不监听、不记日志；自动叫醒状态保留 |
 
-- **总开关**在插件页：整包启用/停用、或这一行启用/停用；任一停用，插件都不加载。
-- **自动叫醒**在同一行的行页（找到写着 `agent-bridge-doorbell-dsh` 的行，点行名进入；右侧有 › 箭头），开关标题就是「自动叫醒」。描述写明三态：开＝新信自动叫醒／关＝只监听记日志不叫醒／总开关停用＝全停。
-- 自动叫醒写的是 Host `Config.mode`（volatile 字段）；**拨动即写、无需另点保存**，运行中的插件立即更新，不重载。
+- **自动叫醒开关在哪**：插件详情页（Agent Bridge Doorbell 的页面）**第一眼位置**——描述之后、行列表之前（`plugins.bundle.config`）。标签「自动叫醒」；写的是 Host `Config.mode`（volatile），**拨动即写、无需另点保存**，运行中的插件立即更新，不重载。
+- **为什么不直接用 DSH 的行开关**：查过宿主源码（`dsh-client-ui-plugin-manager` 的 `PluginManagerPage.tsx`）——行开关是 `RowSwitch → setRowEnabled(row.entryId, enabled)`，控制的是 loader 的 `row.enabled`（**是否包含/加载这一行**），**不能绑 volatile Config**。所以按马斌预案：client 自绘「自动叫醒」，放到插件详情页。宿主自带的「行启用/停用」「整包启用/停用」仍是加载层开关，一关就是全停；它们不是 mode。
+- 三态短文案（`locale/zh.json` 的 `meta.description`）：`共享目录通讯桥的门铃。插件详情页的「自动叫醒」开关＝开 active／关 observe；总开关停用＝全停。`
+
+## 选路（v0.5.0 · thread-bindings-only）
+
+**相关性记忆只有 `~/.agent-bridge/thread-bindings.json` 这一张表**：`{ "<线程名>": "<sessionId>" }`。没有词面打分、没有阈值、没有 `session-topics` 匹配、不再有 weight 选择、不再有 primary。
+
+每轮 ring（以及插件挂载后）先做 **pruneBindings**，再做选择：
+
+0. **loadBindings**：读 `thread-bindings.json`。`SEED_VERSION` 保持 `0.3.3` **不升级**；v0.3.3 的迁移种子已停用（`thread-bindings.seed.json` 的 `legacySessionId`/`threads` 已清空，代码不再读它）→ 不会把老线程种回已归档老会话。load 后必须立即 prune 兜底。
+1. **pruneBindings（幂等，挂载后＋每次 ring 开头）**：全量扫 `bindings`，可留集＝持久 workspace 成员（仍在 `workspaceRegistry` 各 workspace 的 `sessionIds` 且未归档）∪ 当前 live 可投集。凡目标已归档、或既不在可留集也不 live → **删该条**；**休眠但仍在持久名单的绑定保留**。有变化就原子写回＋日志计数。首启会把 54 条指向已归档 `07b29ba8` 的死绑定删掉。
+2. **既有闸门照旧**：`mode=observe`／`maxNags` 超限／`busy-defer` → 不选、不建、不绑。
+3. **决策序（不可改）**：
+   - **a. 线程有绑定且目标可投**（live、非子代理、未归档）→ **直接投它**。不查重量、不改绑、不比较；再重也投。
+   - **a′. 绑定目标暂不可投但仍在可留集**（如 host 重启后尚未恢复的休眠会话）→ **保留绑定、不新建、信保持 fresh 下轮再试**（`deferred`）；恢复 live 后自动投回原会话。只有已归档或不在持久名单才删绑回落。
+   - **b. 无绑定，函头有〔投给〕行** → 校验所指会话 live／非子代理／未归档：有效则照办＋（投递成功后）写绑定＋投递；**无效（不存在／已归档／子代理／格式错／同组冲突）→ 不投、不新建、信保持 fresh、日志 `[deliver-to]` 告警留人处理**，绝不回落到其他会话。
+   - **c. 无绑定、无〔投给〕或〔投给〕无效**（无效时 b 已拦下，不会到这里）→ **新建**：`sessionController.create({workspaceId|cwd: 本端 ep.ws, agentPreset 宿主默认})` 优先；没有该服务才退 `agents.create({sessionId:'session-'+uuid, meta.cwd: ep.ws})`。**创建成功先写该线程绑定、再注入**（防注入失败后重复建孤儿）；创建失败不投、不绑、不入 known，日志 `[alarm]` 新建会话失败，**不回退任何既有会话**。
+   - **d. 函头有〔主题〕行（2–6 词）→ 投递成功后**把（主题词 → 实际投递会话）记入 `~/.agent-bridge/session-topics.json`（新文件、原子写）。**只记录、不匹配、不参与任何投递决策**；只收真实〔主题〕行，**线程 slug 一律不入表**。同主题的新线程不会因此被吸到旧会话（它会照 c 新建）。
+   - **e. 无〔线程〕或信头非法 → 不投、不建、日志 `reason=no-thread`，留人。**
+4. **primary 全链摘除**：`primary.json` 不读、不写、不修正；`shouldAdopt` 删除；`pickLightestSession`／`heavyPressure`／`heavyMessages` 从决策路径删除（`heavy*` 配置只为兼容旧配置留着，已标废弃，不参与任何逻辑；pressure/deriveMessages 不再读）。
+5. **所有 fallback 删除**：唯一候选回退、primary-miss 回退、bound-heavy 改绑、绑空选最轻——全都没有。「只有一个 live 会话」不等于相关。
+
+### 两个新信头（v0.5.0）
+
+`〔投给〕<sessionId>`（单行；值 trim 后必须是一个合法 session id）：
+- 只在**无绑定**时生效；有有效绑定则绑定优先（3a）。
+- 有效目标 = `agents.list()` 里、非子代理、未归档。无效 → 见 3b：不投、不建、留 fresh、`[deliver-to]` 告警。
+- 一封线程一组多封信：组内出现多个不同〔投给〕值＝冲突→无效；不发散猜。
+
+`〔主题〕词1 词2 …`（2–6 个词，空白/顿号/逗号/分号分隔）：
+- **投递成功后**才记录（没有投递成功、observe／busy-defer／max-nags／「投给」无效 都不记）。
+- 文件 `~/.agent-bridge/session-topics.json` 的 schema：
+  `{ "schema":1, "updated":"ISO时间", "sessions": { "<sessionId>": { "terms":["词1","词2"], "updatedAt":"ISO时间" } } }`
+  ——只存主题词/时间，**不存 thread、不存正文、不存标题**；语义大小写归一后去重。归档或不在可留集的会话条目随 prune 删。
+- 它现在是**只写账本**：没有任何代码读它做选路（连匹配函数都没有）。
+
+### 归档切断
+
+- 以 `workspaceRegistry.archivedSessionIds` 为准（`agents.list()` 是否同步移除归档不算数）。
+- 归档＝**删掉该会话的全部 thread 绑定**（全量扫，不只当前线程），并删它的 session-topics 条目；无 tombstone。
+- **解除归档不恢复旧绑定**：已显式切断，旧线程名再来 → 无绑定 → 新建。旧线程名复用不再撞死绑定。
+- 手工改 `thread-bindings.json` 预埋一条 `thread→session` 仍是人工兜底（改完要重载才会重新 load）；想让一个**新线程**去旧会话，就在发信前手工预埋，或等未来语义 provider（默认不启、本版没有）。
 
 ## 文件
 
 | 文件 | 职责 |
 |---|---|
-| `index.js` | 接线：`agent/turn-stopping`（轮末 steer 撑开）＋`fs.watch`（空闲 followup）＋防抖＋maxNags＋吞异常；`Config.mode` 声明为 volatile，供配置页热切 |
-| `client.js` | 浏览器半侧：在插件页的行配置里注册「自动叫醒」开关，并写明三态 |
-| `logic.js` | 纯函数：`listMail`／`listStray`／`shouldWake`／`resolveEndpoint`／`resolveTarget`／`shouldAdopt`／`parsePrimary`／`parseThread`／`parseBindings`／`resolveThreadTarget`／`wakeText` |
-| `thread-bindings.seed.json` | v0.3.3 迁移种子：原全局 `sessionId` 记为存量线程初始绑定；首次加载只合并一次 |
-| `test/logic.test.mjs` | 17 组单测（含信件名与 `bridge.py` 等价、端点解析五态、线程解析／绑定路由、源码无写死反查） |
-| `test/config.test.mjs` | 3 组配置 schema 单测：mode 默认 `observe`、volatile、枚举校验；不再有全局 `sessionId` |
-| `test/verify-endpoint.mjs` | v0.2.0 真跑反查：五场景（unique／configured／configured-own／ambiguous／miss／none） |
-| `test/verify-primary.mjs` | v0.1.1 真跑反查：有／无 primary.json 两面取证 |
-| `test/verify-thread.mjs` | v0.3.3 真跑反查：首封绑定落盘、切走仍投绑定、绑定消失改绑＋提醒、多线程不串台、种子迁移 |
-| `cordis.patch.yml` | **bundle 层的模板**，不含绝对路径与端点名；本机实际值写在宿主 profile 的 patch 层 |
+| `index.js` | 接线：`agent/turn-stopping`＋`fs.watch`＋防抖＋maxNags＋prune＋新建＋绑定＋〔投给〕〔主题〕；`Config.mode` volatile |
+| `client.js` | 浏览器半侧：插件详情页（`plugins.bundle.config`）自绘「自动叫醒」（读/写 `Config.mode` via `configForms`）——因为宿主行开关不能绑 volatile Config |
+| `logic.js` | 纯函数：`listMail`／`listStray`／`shouldWake`／`resolveEndpoint`／`parseThread`／`parseBindings`／`parseDeliverTo`／`parseTopic`／`pruneBindings`／`wakeText`。旧 `pickTarget`/`resolveTarget`/`parsePrimary`/`shouldAdopt`/`resolveThreadTarget`/`pressureRatio`/`pickLightestSession` 已删 |
+| `thread-bindings.seed.json` | v0.3.3 迁移种子——**已停用并清空**（legacySessionId=''、threads=[]） |
+| `test/logic.test.mjs` | 20 项单测（含 parseTopic/DeliverTo、prune、wakeText、源码反查） |
+| `test/config.test.mjs` | 4 项：mode 默认/volatile、旧字段废弃、package 0.5.0+displayName |
+| `test/verify-endpoint.mjs` | 端点解析 18 项（v0.5 改用预绑定 t→session-main，仍验五态） |
+| `test/verify-v05.mjs` | v0.5.0 真跑 74 项：绑定延续／紧归档剪绑／55→1／无绑定新建／agents.create 兜底／create 失败／〔投给〕有效·无效·归档·子代理／fresh／无线程／主题只记不投／observe／busy-defer／注入失败闭环／休眠绑定保留暂缓·恢复 live 投回原会话不新建／归档仍在 sessionIds 也剪／registry 不可用 fail-open |
+| `cordis.patch.yml` | bundle 层模板；不含绝对路径与端点名 |
 | `CHANGELOG.md` | 每版改了什么 |
-| `package.json` | npm 发布名 `agent-bridge-doorbell-dsh`（本地开发安装为 `@local/agent-bridge-doorbell-dsh`）；Host＋Client，无需构建；依赖 `@deepseek-ai/schemastery` |
-| `locale/*.json` | 插件页显示名统一为英文 `Agent Bridge Doorbell`；描述栏保留中文/英文说明（zh／en） |
+| `package.json` | v0.5.0；`displayName: 自动叫醒`；Host＋Client；`dsh.client.inject` 含 locale、plugin-manager、ui-settings |
+| `locale/*.json` | 短描述；zh 说明见上（长三态说明在本 README） |
 
-## 本端与收件箱怎么定（v0.2.0）
+## 本端与收件箱怎么定（v0.2.0 起不变）
 
 ```
 配置 endpoint（可空）
@@ -58,106 +88,45 @@
 收件箱 = <ws>/<slug>          ← 与 bridge.py 的 listen_dir() 同式
 ```
 
-判定五种，日志里都会明说：
+五种判定，日志明说：配了且 identity 在→用它；没配且本机唯一→自动采用；配了但没 identity→不挂；没配且多 identity→不挂并列候选；没有 identity→不挂并提示 init。
 
-| 情形 | 结果 | 日志 |
-|---|---|---|
-| 配了且 identity 在 | 用它 | `端点=X（配置指定）` |
-| 没配，本机只有一份 identity | 自动采用 | `端点=X（本机仅此一个 identity，自动采用）` |
-| 配了但没这份 identity | **不挂铃** | `门铃未挂：配置的端点「X」没有 identity 记录` |
-| 没配，本机多份 identity | **不挂铃**，列候选 | `门铃未挂：本机有多个端点（…），配置未指定本端` |
-| 本机没有任何 identity | **不挂铃** | `门铃未挂：本机没有任何 identity 记录` |
+**为什么多端点不许猜**：猜错会去盯别人的信箱。
 
-**为什么多端点不许猜**：同一台机器上可能有多个端点各有一个格子，磁盘上推不出「我是哪一个」。猜错的后果是去盯别人的信箱——那比不响更坏，因为它会响，而且响得理直气壮。
+## 怎么验证
 
-**配置写在哪**：宿主 profile 的 patch 层（DSH 是 `~/.dsh/profiles/desktop/cordis.patch.yml`），不是本目录的 `cordis.patch.yml`——后者是 bundle 层模板，profile 层会覆盖它。
-
-```yaml
-- id: agent-bridge-doorbell-dsh
-  name: "agent-bridge-doorbell-dsh"
-  config:
-    endpoint: <本端端点名>   # 与 bridge.py init 时填的一致
-    mode: observe           # observe｜active
-    bindingsFile: ''        # 空＝~/.agent-bridge/thread-bindings.json
-```
-
-## 线程→会话绑定（v0.3.3）
-
-门铃按信件第一栏〔线程〕路由，不再有「全局 sessionId 钉死」：
-
-1. **新线程首封**：按当时活跃会话（沿用 `primary`／唯一候选解析）投递，投递成功后把「线程 X → 会话 Y」落盘 `thread-bindings.json`。
-2. **同线程后续来信**：只投绑定会话，哪怕用户当前选中/活跃的是另一个对话。
-3. **绑定会话消失**（不在 `agents.list()`，通常=归档或不存在）：回落到当前活跃会话、更新绑定，并在注入语里加一句「原绑定会话已归档或不存在，已改绑…」提醒。
-4. **多线程不串台**：同一批新信先按〔线程〕分组，各组分别投到各自会话，不拼成一条消息。
-
-绑定只在真正投递时落盘；`observe`／`busy-defer`／`max-nags` 分支不写绑定。状态文件容错：坏 JSON、非法会话 id 一律忽略该条，绝不抛。
-
-**迁移**：原 profile patch 里的全局 `sessionId` 已从插件 schema 移除（插件不再识别该字段）。首次加载时把 `thread-bindings.seed.json` 里的存量线程初始绑定到旧会话，`seedVersion` 只合并一次。宿主 profile 里若还留着旧的 `sessionId:` 行，请手工删除后重载插件；`primary.json` 若仍指向已弃用的旧会话，也请清掉或改指当前会话。
-
-**限制**：宿主没有「当前选中会话」查询接口；首封/改绑的「当前活跃」沿用 `primary`／唯一候选解析，多候选且无 `primary` 时仍不猜。`Agent` 接口无 parent 字段，子代理识别盲区仍在。
-
-## 信件名：与 bridge.py 逐字等价
-
-`<发端>-<YYYY-MM-DD>-<主题>.<md|txt>`，主题限 `[a-z0-9-]`。**这不是偏好问题**：门铃叫醒的信必须是邮差真能领走的信。两边正则一旦不一致，就会出现“叫了但 `bridge.py` 判文件名不合式、领不走”的假叫，反复叫到 `max-nags`；反过来则会漏叫。
-
-`[init]` 时会把**不合式、永远领不走**的文件列出来。在途临时文件（`.` 开头、`.tmp` 收尾）不在此列——它们转瞬即逝，报出来只会让警告随写盘反复闪；而写坏的截断名会报。
-
-## 怎么装
-
-**① npm 官方源（推荐）**：DSH → 插件 → 添加插件 → 安装源选 npm 官方源 → 输入 `agent-bridge-doorbell-dsh`。
-
-**② 中国镜像源**：镜像对官方源有同步延迟（几分钟到几小时），搜不到时切官方源或稍后再试。
-
-**③ GitHub 自定义地址**：安装源选自定义地址，输入：
+**单测 / mock 真跑（HOME 必须临时目录；脚本自带的 guard 会拒绝真实 HOME）：**
 
 ```
-github:nannanpa/agent-skills#path:agent-bridge/agent-bridge-doorbell-dsh
+HOME=$(mktemp -d) node --test test/logic.test.mjs test/config.test.mjs
+HOME=$(mktemp -d) node test/verify-endpoint.mjs
+HOME=$(mktemp -d) node test/verify-v05.mjs
 ```
 
-（实测可装；走整仓 clone，约 2 分钟。适合 npm 两个源都不可达的场景。）
+v0.5.0 本次结果：unit 20/20（logic 16＋config 4）、verify-endpoint 18/18、verify-v05 74/74。
+v0.4.0 的 verify-light（选最轻）、v0.3.3 的 verify-thread（首封投活跃／改绑）、verify-primary（primary 持久化）已随语义作废删除，分别由 `verify-v05.mjs` / `logic.test.mjs` 的对应新断言取代。
 
-**④ 开发者本地安装**：插件管理器指向本目录（软链安装，改源码即时生效，重载插件即用）。Host 半侧依赖 `@deepseek-ai/schemastery`；若 `node_modules` 被清掉，在本目录跑一次 `pnpm install`。
+## 怎么装 / 怎么切 active
 
-## 怎么验证（observe 阶段）
+1. 安装/更新本 bundle 后**重载**由马斌决定（本仓库不自行重载）。看 `~/.agent-bridge/doorbell.log`：
+   - `[init] 门铃挂上 v0.5.0 mode=observe … bindings=N`
+2. 切 active：插件详情页（Agent Bridge Doorbell）第一眼处的「自动叫醒」开关拨到**开**（写 `mode: active`，volatile 热切，不用重载）。
+3. 人工转收信：就是外层插件总开关保持启用、**自动叫醒关（observe）**——只监听记日志，不自动叫醒。
+4. 停用整包 = 全停。
 
-1. 重载插件，看 `~/.agent-bridge/doorbell.log`：
-   - `[init] 门铃挂上 v0.3.3 mode=observe 端点=… inbox=… bindings=…` ← 端点、收件箱与绑定数解析成功
-   - `[init] 门铃未挂：…` ← 解析失败，按日志里的“怎么办”处理
-2. 往本端格子投一封信；
-3. **验的是「信到→事件到」**，不验叫醒（observe 只记 `observe-only`）。
+## 排障
 
-## 怎么切 active
-
-插件页 → 打开本插件（标题 `Agent Bridge Doorbell`）→ 找到写着 `agent-bridge-doorbell-dsh` 的那一行，点行名（行名右侧有 › 箭头）进入该行行页 → 把「自动叫醒」开关拨到开。拨动即写、无需另点保存（`mode` 是 volatile 字段，不重载插件）。
-
-备用：profile patch 层改 `mode: active`（volatile 字段，改动即热更；未热更时再重载插件）。
-
-默认交付仍是 `observe`；`active` 为可选。
-
-**⚠️ `primary` 只是「当前活跃会话」的启发式**：多会话/常跑子代理时，首次认主仍可能认到子代理（`shouldAdopt` 只保证子代理**抢不走**已认的主）。v0.3.3 起线程一旦绑定，后续不再看 `primary`。
-
-## primary 持久化（v0.1.1，保留）
-
-**修的问题**：插件挂载后到第一次轮末之间没有目标，这段空窗里只要信落盘就报 `ambiguous`。实测 `doorbell.log` 全量 15 条 ambiguous **100%** 落在两组空窗内（11-18 05:29:44～05:30:42、12-02 09:00:10～09:01:31，均早于当次认主），认主之后再未出现。根因是 `primary` 原本是内存变量，reload 即清零。
-
-**三条不越界的设计**：
-
-1. **不是「谁说话就认谁」**——子代理轮末与主会话无法区分，无条件改认会让子代理夺主。只在新主为空、或**旧主已不在 `agents.list()`** 时改认（`shouldAdopt`）。
-2. **旧主过期必须回落**——否则会僵死在已关闭的会话上，比原行为还不如（`resolveTarget`，reason 形如 `primary-miss→unique`）。
-3. **线程绑定优先于 primary**——已绑定且活跃的会话直接投，不参与「当前活跃」解析。
-
-## 怎么排障
-
-- 日志：`~/.agent-bridge/doorbell.log`（唯一状态出口；插件异常全部吞掉写这里）。
-- **自动叫醒找不到／写入失败**：插件页要刷新到新客户端模块；点得开这一行（行名右侧有 › 箭头、能看到自动叫醒）才算加载成功。写入失败时页面会提示，配置不变；切模式成功时日志出 `[mode] 自动叫醒 → active/observe`。
-- **门铃没响，先看 `[init]`**：`门铃未挂` = 端点没解析出来（看那行给的办法）；`门铃挂上` 但 inbox 不对 = identity 里的 `ws` 过期，重跑 `bridge.py init`。
-- 信没被叫：查 `reason`——`observe-only`／`busy-defer`（轮末会补）／`max-nags`（转人工）／`ambiguous`（多会话且无 primary）／`primary-miss→ambiguous`／`none`（无会话）。
-- 线程绑错会话：看 `~/.agent-bridge/thread-bindings.json` 与日志里的 `[bindings] 绑定/改绑`；确认 `primary.json` 或活跃会话是否正确。
-- **信在那儿却永远不叫**：多半是文件名不合式，看 `[init] 有 N 个文件名不合式`。
-- 真跑证据：`HOME=$(mktemp -d) node test/verify-endpoint.mjs`（五场景）、`HOME=$(mktemp -d) node --test test/logic.test.mjs test/config.test.mjs`（20 项）、`HOME=$(mktemp -d) node test/verify-thread.mjs`（14 项）、`HOME=$(mktemp -d) node test/verify-primary.mjs with|without`。
-- **HOME 隔离闸门**：全部 test/verify 脚本启动即校验 `HOME` 必须指向临时目录，否则报「隔离泄漏风险」并 exit 2。测试每个场景用独立临时 HOME，不删除/改名/移动任何 `.agent-bridge` 目录；绝不在真实 `~/.agent-bridge` 下运行。
-- API 漂移：`agent/turn-stopping`、`steer/followup` 源自 0.2.2-rc.3 接口；本插件在 0.3.0-rc.2 上验证（`engines.dsh` 已锁）。宿主升级后先回 observe 重验。
+- 日志：`~/.agent-bridge/doorbell.log`；状态：`thread-bindings.json`、`session-topics.json`（只写账本）。
+- 没被叫：查最后一条 reason——`observe-only`／`max-nags`／`busy-defer`／`no-thread`（无线程/坏头，留人）／`deliver-to-invalid`（投给无效，留人）／`bind-not-live`（绑定目标休眠暂缓，恢复后投回原会话）／`create-failed`。
+- 「投给」告警：`grep '\[deliver-to\]' doorbell.log`；查所指 sessionId 是否 live、非子代理、未归档。
+- 「新建」：`grep '\[create\]'`／`grep '\[alarm\] 新建会话失败'`。
+- 死绑定：`[bindings] prune …` 会打删了多少条；休眠但仍在持久 workspace 名单的绑定会保留。暂缓投递打 `[bindings] 绑定目标暂不可投（not-live-yet）`。
+- 主题表：`session-topics.json` 只在有真实 `〔主题〕` 且投递成功后出现；没有就从不创建。`grep '\[topics\]'`。
+- **信在那儿却永远不叫**：文件名不合式，看 `[init] 有 N 个文件名不合式`。
+- API 漂移：`agent/turn-stopping`、`steer/followup` 源自 0.2.2-rc.3；`engines.dsh` 已锁。宿主升级后先回 observe 重验。
 
 ## 边界声明
 
-只读信头第一栏〔线程〕做线程→会话路由（其余正文不读，叫醒语只带文件名）；不执行协议的任一闸门（类型／限趟／回执即终仍归邮差）；异常全部吞掉只写日志；卸载走 `dispose()` 清 watcher/timer。
+- 只读信头：〔线程〕（唯一路由键）、〔投给〕（显式指定）、〔主题〕（只记录）；**不读正文、不读 token/消息重量、不读 sessionTitle、不读 session 历史**。
+- 不判〔类型〕、不执行限趟／回执即终等协议闸门（仍归邮差 / 发信方）；`bridge.py` 一字未改。
+- 回函头两行提醒：`wakeText` 末尾固定带一句「回函头两行必须是〔线程〕…／〔类型〕…，第一行不要写标题。」（今晚实测踩过的坑；不动 bridge.py 闸门）。
+- 异常全部吞掉只写日志；卸载走 `dispose()` 清 watcher/timer。

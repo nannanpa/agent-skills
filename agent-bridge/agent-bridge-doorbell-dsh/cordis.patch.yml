@@ -1,17 +1,20 @@
-# agent-bridge 门铃插件 · patch 层（默认交付：mode: observe；v0.3.3 起线程→会话自动绑定，不再有全局 sessionId 钉死）
-# mode 是 Host Config 的 volatile 字段，可在插件页的配置里拨「自动叫醒」开关热切；
-# active 为可选。本文件随插件由宿主侧安装。
+# agent-bridge 门铃插件 · patch 层模板（v0.5.0）
+# 默认 observe；mode 是 Host Config 的 volatile 字段，可在插件详情页的「自动叫醒」开关热切。
+# v0.5.0 选路＝thread-bindings-only：绑定延续／归档剪绑／无绑定新建；〔投给〕显式指定；〔主题〕只记录不匹配。
+# 不再有 primary / sessionId 钉死 / 按重量择轻 / 词面主题匹配。
 #
 # 注意：本文件不含任何绝对路径，也不预设端点对。
-# 收件箱 = <identity 里的 ws>/<本端端点名>，与 bridge.py 的 listen_dir 同式；
+# 收件箱 = <identity 里的 ws>/<本端端点名>，与 bridge.py 的 listen_dir() 同式；
 # 路径改了只改 identity（重跑 bridge.py init），插件不用跟着改。
 - insert:
     - id: agent-bridge-doorbell-dsh
       name: 'agent-bridge-doorbell-dsh'
       config:
         endpoint: ''           # 本端端点名，须与 bridge.py init 时填的一致；空＝本机仅一个 identity 时自动采用，多个则报错不挂铃
-        mode: observe          # observe｜active；默认 observe，可在插件页配置里拨自动叫醒
-        primaryFile: ''        # 空＝~/.agent-bridge/primary.json
-        bindingsFile: ''       # 空＝~/.agent-bridge/thread-bindings.json（线程→会话绑定；首次加载合并种子）
+        mode: observe          # observe｜active；默认 observe，可在插件详情页拨「自动叫醒」
+        bindingsFile: ''       # 空＝~/.agent-bridge/thread-bindings.json（线程→会话绑定＝唯一相关性记忆）
+        # v0.5.0 已废弃：仅保留兼容旧配置，不读、不参与选路（下一版拟删）
+        heavyPressure: 0.35
+        heavyMessages: 300
         debounceMs: 1500
         maxNags: 3

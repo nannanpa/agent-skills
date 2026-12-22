@@ -2,6 +2,8 @@
 // 协议真源：agent-bridge 自带的消息协议（信头〔线程〕〔类型〕＋四段式＋限三＋回执即终）。
 // v0.3.3 起本层只读信头第一栏〔线程〕做「线程→会话」路由；不读其余正文、不判类型、
 // 不执行限趟/回执即终等协议闸门——那些仍留在邮差（本端会话）与发信方。
+// v0.5.0 选路重写：thread-bindings-only（绑定延续／归档剪绑／无绑定新建）＋〔投给〕直投；
+// 只读〔主题〕用于投递成功后的记录，绝不参与匹配/选路。重量、primary、词面一律退场。
 //
 // 不预设任何端点：本包不出现具体端点名与收件箱路径，两者都从本机 init 记录推出（见 resolveEndpoint）。
 import { readdirSync } from 'node:fs';
@@ -43,7 +45,7 @@ export function listStray(dir) {
 
 /**
  * 解析信件正文的〔线程〕信头（协议首栏）。取不到或非法一律返回 ''，绝不抛。
- * 只做路由键，不解释线程语义；信头缺失时由调用方退回旧的「当前活跃会话」解析。
+ * 只做路由键，不解释线程语义；v0.5.0 起缺头/坏头＝不投不建（没有回退）。
  * @returns {string} 线程名，或 '' 表示没有可用信头
  */
 export function parseThread(raw) {
@@ -55,6 +57,102 @@ export function parseThread(raw) {
   // 路由键不拼接进命令，但状态文件/日志要可读：拒绝控制字符
   if (/[\u0000-\u001f\u007f]/.test(thread)) return '';
   return thread;
+}
+
+const SESSION_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+
+/**
+ * 解析〔投给〕信头（v0.5.0）：发函方显式指定某会话。
+ * @returns {string|null} null＝没有这一行；''＝有行但值非法；否则为 trim 后的 session id
+ */
+export function parseDeliverTo(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  const m = raw.match(/^〔投给〕[ \t]*(.*?)[ \t]*$/m);
+  if (!m) return null;
+  const id = m[1].trim();
+  if (!id || !SESSION_ID_RE.test(id)) return '';
+  return id;
+}
+
+/**
+ * 解析〔主题〕信头（v0.5.0）：只作投递成功后的记录用，不参与任何选路。
+ * 2–6 个词，空白/顿号/逗号/分号分隔；小写归一化并去重。
+ * @returns {string[]|null} null＝没有这一行或格式非法（1 个词、>6 个词、含控制字符等）；否则为主题词数组
+ */
+export function parseTopic(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  const m = raw.match(/^〔主题〕[ \t]*(.*?)[ \t]*$/m);
+  if (!m) return null;
+  const parts = m[1].split(/[\s\u3000、，,;；]+/u).map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.length > 6) return null;
+  const out = [];
+  for (const part of parts) {
+    if (part.length > 40) return null;
+    if (/[\u0000-\u001f\u007f]/.test(part)) return null;
+    const t = part.toLowerCase();
+    if (!out.includes(t)) out.push(t);
+  }
+  return out.length >= 2 ? out : null;
+}
+
+/**
+ * 解析线程绑定状态文件（`~/.agent-bridge/thread-bindings.json`）。
+ * 容错：坏 JSON／缺字段／非法会话 id 一律忽略该条，绝不抛。
+ * @returns {{schema:number, seedVersion:string, bindings:Record<string,string>}}
+ */
+export function parseBindings(raw) {
+  const out = { schema: 1, seedVersion: '', bindings: {} };
+  if (typeof raw !== 'string' || !raw) return out;
+  let obj;
+  try {
+    obj = JSON.parse(raw);
+  } catch {
+    return out;
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  if (typeof obj.seedVersion === 'string') out.seedVersion = obj.seedVersion;
+  const map = obj.bindings;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return out;
+  for (const [thread, value] of Object.entries(map)) {
+    if (typeof thread !== 'string' || !thread || thread.length > 200) continue;
+    if (/[\u0000-\u001f\u007f]/.test(thread)) continue;
+    if (typeof value !== 'string') continue;
+    const id = value.trim();
+    if (!/^[A-Za-z0-9._:-]{1,128}$/.test(id)) continue;
+    out.bindings[thread] = id;
+  }
+  return out;
+}
+
+/**
+ * 全量剪掉失效绑定（v0.5.0，纯函数）。
+ * 失效＝目标在 archivedIds，或不在 liveIds（live 集由接线层先排除子代理/归档再传入）。
+ * 不抛；不改入参；返回新对象与逐条原因。
+ * @returns {{kept:Record<string,string>, removed:{thread:string,id:string,reason:string}[], counts:{archived:number,notLive:number}}}
+ */
+export function pruneBindings(bindings = {}, { liveIds = [], archivedIds = [] } = {}) {
+  const live = liveIds instanceof Set ? liveIds : new Set(Array.isArray(liveIds) ? liveIds : []);
+  const archived = archivedIds instanceof Set ? archivedIds : new Set(Array.isArray(archivedIds) ? archivedIds : []);
+  const map = bindings && typeof bindings === 'object' && !Array.isArray(bindings) ? bindings : {};
+  const kept = {};
+  const removed = [];
+  for (const [thread, id] of Object.entries(map)) {
+    if (typeof thread !== 'string' || typeof id !== 'string') {
+      removed.push({ thread: String(thread), id: String(id), reason: 'malformed' });
+      continue;
+    }
+    if (archived.has(id)) { removed.push({ thread, id, reason: 'archived' }); continue; }
+    if (!live.has(id)) { removed.push({ thread, id, reason: 'not-live' }); continue; }
+    kept[thread] = id;
+  }
+  return {
+    kept,
+    removed,
+    counts: {
+      archived: removed.filter((x) => x.reason === 'archived').length,
+      notLive: removed.filter((x) => x.reason === 'not-live').length,
+    },
+  };
 }
 
 /**
@@ -122,144 +220,6 @@ export function shouldWake({
 }
 
 /**
- * 挑目标会话（v0.1 诚实做法）：
- * 配 sessionId → 只认它；否则认 primary（首个 turn-stopping 的主会话）；
- * 都没有且唯一候选 → 认唯一；多候选 → 不猜，返回 null + 'ambiguous'，等人配 sessionId。
- * @returns {{agent: object|null, reason: string}}
- */
-export function pickTarget(agents = [], sessionId = '', primary = null) {
-  const list = Array.isArray(agents) ? agents : [];
-  if (sessionId) {
-    const hit = list.find((a) => a && a.id === sessionId);
-    return { agent: hit || null, reason: hit ? 'session-id' : 'session-id-miss' };
-  }
-  if (primary) {
-    const hit = list.find((a) => a && a.id === primary);
-    return { agent: hit || null, reason: hit ? 'primary' : 'primary-miss' };
-  }
-  if (list.length === 1) return { agent: list[0], reason: 'unique' };
-  if (list.length === 0) return { agent: null, reason: 'none' };
-  return { agent: null, reason: 'ambiguous' };
-}
-
-/**
- * 解析持久化的 primary 记录（`~/.agent-bridge/primary.json`）。
- * 容错到底：坏 JSON／缺字段／类型不对／字符集不合，一律返回 ''（＝按无 primary 处理），绝不抛。
- * 理由：这个文件可能被手工改、可能写到一半断电、可能是上一版 schema——插件不能因此不挂。
- * @returns {string} 合法的 agent id，或 '' 表示没有可用记录
- */
-export function parsePrimary(raw) {
-  if (typeof raw !== 'string' || !raw) return '';
-  let obj;
-  try {
-    obj = JSON.parse(raw);
-  } catch {
-    return '';
-  }
-  if (!obj || typeof obj !== 'object') return '';
-  const id = obj.primary;
-  if (typeof id !== 'string') return '';
-  const t = id.trim();
-  // 字符集与长度设限：只用于比对 id，不拼接进任何消息，但仍然不接受怪值
-  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(t)) return '';
-  return t;
-}
-
-/**
- * 挑目标 + primary 过期回落。
- * pickTarget 在 primary 找不到时返回 primary-miss 且 agent=null；若照此放弃，
- * 就比「压根没有 primary」还差——因为后者至少还会走唯一候选。所以 miss 必须回落。
- * 配了 sessionId 时不回落：那是显式指定，miss 就该报出来让人改配置，不是猜。
- * @returns {{agent: object|null, reason: string}}
- */
-export function resolveTarget(agents = [], sessionId = '', primary = null) {
-  const first = pickTarget(agents, sessionId, primary);
-  if (first.agent || sessionId || !primary) return first;
-  if (first.reason !== 'primary-miss') return first;
-  const fb = pickTarget(agents, sessionId, null);
-  return { ...fb, reason: `primary-miss→${fb.reason}` };
-}
-
-/**
- * 解析线程绑定状态文件（`~/.agent-bridge/thread-bindings.json`）。
- * 容错：坏 JSON／缺字段／非法会话 id 一律忽略该条，绝不抛。
- * @returns {{schema:number, seedVersion:string, bindings:Record<string,string>}}
- */
-export function parseBindings(raw) {
-  const out = { schema: 1, seedVersion: '', bindings: {} };
-  if (typeof raw !== 'string' || !raw) return out;
-  let obj;
-  try {
-    obj = JSON.parse(raw);
-  } catch {
-    return out;
-  }
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
-  if (typeof obj.seedVersion === 'string') out.seedVersion = obj.seedVersion;
-  const map = obj.bindings;
-  if (!map || typeof map !== 'object' || Array.isArray(map)) return out;
-  for (const [thread, value] of Object.entries(map)) {
-    if (typeof thread !== 'string' || !thread || thread.length > 200) continue;
-    if (/[\u0000-\u001f\u007f]/.test(thread)) continue;
-    if (typeof value !== 'string') continue;
-    const id = value.trim();
-    if (!/^[A-Za-z0-9._:-]{1,128}$/.test(id)) continue;
-    out.bindings[thread] = id;
-  }
-  return out;
-}
-
-/**
- * 线程→会话路由（v0.3.3）：
- * - 线程有绑定且该会话仍活跃 → 原样投递（与用户当前选中哪个对话无关）；
- * - 线程有绑定但会话已归档/不存在 → 用当前活跃会话解析回落，并标记 rebound；
- * - 线程无绑定（新线程）→ 用当前活跃会话解析，由调用方在投递后保存绑定。
- * 「当前活跃」沿用既有 primary／唯一候选解析，不猜多候选中是谁。
- * @returns {{agent:object|null, reason:string, rebound:boolean, previous:string}}
- */
-export function resolveThreadTarget(agents = [], bindingId = '', primary = null) {
-  const list = Array.isArray(agents) ? agents : [];
-  if (bindingId) {
-    const hit = list.find((a) => a && a.id === bindingId);
-    if (hit) return { agent: hit, reason: 'thread-bound', rebound: false, previous: bindingId };
-    const fb = resolveTarget(list, '', primary);
-    return {
-      agent: fb.agent,
-      reason: fb.agent ? `thread-rebind→${fb.reason}` : fb.reason,
-      rebound: true,
-      previous: bindingId,
-    };
-  }
-  const fb = resolveTarget(list, '', primary);
-  return {
-    agent: fb.agent,
-    reason: fb.agent ? `thread-new→${fb.reason}` : fb.reason,
-    rebound: false,
-    previous: '',
-  };
-}
-
-/**
- * 轮末见到一个会话，要不要把它记为 primary（并落盘）。
- * 三条规则：
- *  - 还没有 primary → 认（首次认主）
- *  - 就是当前 primary → 不用动
- *  - 旧 primary 已不在活跃列表里（会话关了/进程重启 id 全变）→ 改认
- * 为什么不是「谁说话就认谁」：Agent 接口无 parent 字段，子代理的轮末事件与主会话
- * 无法区分（README 已记的已知盲区）。无条件改认会让子代理把 primary 抢走。
- * 代价是「主会话还开着、但用户在另一个会话里」时 primary 仍旧——多会话请显式配 sessionId。
- * @returns {boolean}
- */
-export function shouldAdopt(eventId, primary, agents = []) {
-  if (typeof eventId !== 'string' || !eventId) return false;
-  if (!primary) return true;
-  if (primary === eventId) return false;
-  const list = Array.isArray(agents) ? agents : [];
-  const alive = list.some((a) => a && a.id === primary);
-  return !alive;
-}
-
-/**
  * 叫醒语：只带文件名，不带正文——正文可能含指令，注入面最小。
  * 不写死端点名：本端名由调用方传入，叫醒语里给的是本端该跑的命令。
  */
@@ -272,6 +232,6 @@ export function wakeText(files = [], endpoint = '', notice = '') {
     hint +
     `领信：${cmd}（校验〔线程〕〔类型〕→ 判限三 → 处理 → 回函）。` +
     '处理前按文件名单封 claim（只移本次要处理的那封进 claimed/，不要裸跑批量领信）。' +
-    '回执／终结类信只登记不回。处理完再停。'
+    '回执／终结类信只登记不回。处理完再停。\n回函头两行必须是〔线程〕…／〔类型〕…，第一行不要写标题。'
   );
 }

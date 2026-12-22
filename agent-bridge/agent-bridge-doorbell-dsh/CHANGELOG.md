@@ -2,6 +2,34 @@
 
 按版本倒序。只记“改了什么、为什么改”，不重复 README。
 
+### 发布前静态审修正（2026-12-22，仍属 v0.5.0）
+- **包名归一**：`client.js` 的模块 id／BUNDLE、`cordis.patch.yml` 的 Host 行名由本地开发名改为正式包名 `agent-bridge-doorbell-dsh`——否则干净环境装包后 Host 行解析不到、client 工厂 id 无人认领、插件页开关不显示。
+- **死绑分流闭合**：拆「可留集」（持久 workspace 成员且未归档）与「可投集」（当前 live 非子代理未归档）。`pruneBindingsNow` 用可留∪可投判绑定死活，registry 不可用时 fail-open 跳过不删；`chooseTarget` 的绑定目标暂不可投但仍在可留集时保留绑定、暂缓下轮再试，只有归档或不在持久名单才删绑回落。
+- **删无贡献接口**：选路函数里恒为 null 的预留参数与整条预留分支删除；对应的旧日志字样清除。
+- **包内清理**：删随包发的旧 `verify-primary.mjs`／`verify-thread.mjs`（README 早已注明作废）；locale 文案把「行开关」改为准确的「插件详情页的自动叫醒开关」。
+- 起因：DSH 侧对本包静态审给出 2 个阻断＋若干残留；本轮按判据逐条修正，未发版。
+
+## v0.5.0（2026-12-22）· 选路重写：thread-bindings-only ＋〔投给〕/〔主题〕＋UI 三态归位
+
+**起因**：v0.4.0 的「按最轻选」被否决后仍被误挂 active 实测——归档老会话被切断是生效了，但新线程被投给无关的轻会话，primary 被改写；字面上按主题匹配也未过回放。最终拍板：相关性记忆只认线程绑定，主题匹配一律不进投递。
+
+**选路（完整重写）**
+- 唯一相关性记忆＝`thread-bindings.json`：线程有绑定且目标 live/非子代理/未归档→直接投它，再重不换。
+- 挂载后＋每次 ring 开头 `pruneBindings`（幂等）：指向归档／不在可留集的绑定整条删，休眠但仍在持久名单的保留，原子写回＋日志计数。`SEED_VERSION` 保持 0.3.3、迁移种子停用。
+- 无绑定→直接新建：`sessionController.create` 优先，无此服务退 `agents.create`；**创建成功先写绑定、再注入**（注入失败下轮仍投同一会话，不建孤儿）；创建失败 `[alarm]`、不回落任何既有会话。
+- `〔投给〕` 新信头：无绑定且有该行→校验所指会话 live/非子代理/未归档，有效则照办＋投递成功后写绑定；无效/冲突→不投不建、信保持 fresh、`[deliver-to]` 告警留人。
+- `〔主题〕` 新信头：投递成功后把（主题词→实际投递会话）记入 `session-topics.json`；**只记不匹配、不参与投递决策**；线程 slug 不入表。
+- 无〔线程〕/坏信头→不投不建、`reason=no-thread` 留人。`primary` 全链摘除，所有 fallback（唯一候选、primary-miss、选最轻）删除。
+- `wakeText` 末尾补回函两行信头提醒，不动 `bridge.py` 闸门。
+
+**UI 三态归位**
+- 自动叫醒开关自绘在插件详情页第一眼（`plugins.bundle.config`），写 volatile `Config.mode`，拨动即生效、不重载；不绑宿主行开关（后者控制是否加载该行）。
+- 开＝active（自动叫醒）；关＝observe（只记日志不叫醒）；整包停用＝全停。locale 短文案同步，长说明在 README。
+
+**测试**
+- unit 20/20（logic 16＋config 4）、verify-endpoint 18/18、verify-v05 74/74 mock 真跑：绑定延续、归档剪绑、无绑定新建、创建失败不回落、〔投给〕六态、〔主题〕只记不投、observe/busy-defer、注入失败不写绑定主题、源码反查（无 primary/重量/词面、seed 停用）、休眠绑定保留暂缓且恢复 live 后投回原会话不新建、归档仍在 sessionIds 也剪、registry 不可用 fail-open。
+- 未改 `bridge.py`；未重载插件、未切 active（发布版默认 observe）。
+
 ## v0.3.3（2026-12-16）· 线程→会话绑定
 
 **起因**：全局 `sessionId` 钉死把所有线程绑到同一个会话——用户切到别的对话后无法按事由续线程，绑定会话归档后又全体失联。改按〔线程〕把信件路由到各自会话，全局钉死退出配置。

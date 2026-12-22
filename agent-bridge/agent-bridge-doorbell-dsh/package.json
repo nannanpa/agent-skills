@@ -1,7 +1,7 @@
 {
   "name": "agent-bridge-doorbell-dsh",
-  "version": "0.3.3",
-  "description": "共享目录通讯桥的门铃（DSH 端插件）：新信自动叫醒三态 + 线程到会话自动绑定。",
+  "version": "0.5.0",
+  "description": "共享目录通讯桥的门铃（DSH 端插件）：新信自动叫醒三态 + 线程到会话绑定 + 〔投给〕指定目标，主题只记不投。",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -17,7 +17,8 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-plugin-manager"
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-settings"
       ]
     }
   },
@@ -53,5 +54,6 @@
     "doorbell",
     "plugin"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "displayName": "自动叫醒"
 }
