@@ -30,6 +30,8 @@ python3 bridge.py <端点名>       # 收自己名下的信；无信静默 exit 
 
 完整规程见 `SKILL.md`「发起方收信保障」节。
 
+**可选补充件——常驻门铃 daemon（macOS）**：若本机常无活跃回合盯守（如对端发起、本端空闲），可选装 `doorbell-macos` 常驻 daemon 兜底；它**只落提醒文件、不唤醒会话**，会话唤起仍靠定时或人工。盯守仍是首选通路，bridge 本体不依赖它。详见 [doorbell-macos/README.md](https://github.com/nannanpa/agent-skills/tree/main/agent-bridge/doorbell-macos)。
+
 ## 从 1.0.x 迁移（用固定角色名的老用户）
 
 v1.1.0 有两条**破坏性变更**：①命令面从 `bridge.py <旧固定角色名>` 改为 `init` ＋ `bridge.py <端点名>`；②stdout JSON 的 `from`／`to` 从固定角色名改为端点名。迁移三步：
