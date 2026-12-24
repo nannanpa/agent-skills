@@ -428,7 +428,8 @@ def _audit_skill_inner(skill_dir: Path, allow_network: bool = True) -> dict:
                            else "——母仓优势不明显，酌情处理") + mention_note)
     elif info["full_name"].split("/")[0].lower() in OFFICIAL_ORGS:
         r["tier"] = "A+ 厂商官方"
-        r["verdict"] = f"上游 {info['full_name']} 属厂商官方 org，最高背书（{stars}★）" + mention_note
+        r["verdict"] = (f"上游 {info['full_name']} 属厂商官方 org，最高背书（{stars}★；"
+                        "仅指发布方身份，不是代码审查或安全保证）" + mention_note)
     elif stars >= TOP_STAR:
         r["tier"] = "B 行业顶流"
         r["verdict"] = f"上游 {stars}★ 非fork，已是最权威版本" + mention_note

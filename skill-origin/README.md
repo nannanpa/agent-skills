@@ -30,7 +30,7 @@ python3 scripts/praccheck.py <名称> --need "需求"  # 附需求做匹配度�
 | 档位 | 置信度 | 判定条件 | 建议 |
 |---|---|---|---|
 | 自建/改造 | 中 | 满足其一：① `SELF_BUILT` 名单内且非自带元数据 ② 元数据 `slug`+`namespace=indiv-mabin` 双字段自洽 ③ 有非空 `UPSTREAM-MERGE.md` 且无外部来源 ④ frontmatter 声明 `agent_created: true` | **判词去绝对化**：均为本地证据、未与平台核对，可被伪造，不证明原创、不构成授权依据；空台账不计数 |
-| A+ 厂商官方 | 高 | 上游仓库属厂商官方 org（anthropics / openai / google / microsoft / vercel-labs 等白名单）；**多个候选仓库时官方优先于星数** | 最高背书，比星数更硬 |
+| A+ 厂商官方 | 高 | 上游仓库属厂商官方 org（anthropics / openai / google / microsoft / vercel-labs 等白名单，2026-12-24 起共 78 个）；**多个候选仓库时官方优先于星数** | 最高背书，比星数更硬（**仅指发布方身份，不是代码审查或安全保证**） |
 | A 官方背书 | 中 | 元数据 `source=marketplace` **且含 `skillId` 或 `installedContentHash` 且非 `preinstalledTemplate`** | 市场分发记录（本地声明、可被伪造）可放心使用；缺二者或属预置模板不授此档 |
 | B 行业顶流 | 高 | 上游仓库 ≥1000★ 且非 fork | 已是最权威版本 |
 | B- 中坚来源 | 高 | 上游仓库 100★≤星数<1000★ 且非 fork | 已有权威上游、具一定社区背书，可用；如需官方/最新优先可对比升级 |
@@ -70,6 +70,7 @@ python3 scripts/praccheck.py <名称> --need "需求"  # 附需求做匹配度�
 >
 > 注：以下历史条目中的 `prequal` / `预检` / `安装前甄别` 等为旧名或旧表述，现行模块名为 `praccheck`、定位为「装后核查」。
 
+- **2026-12-24 v1.4.0（GitHub，SkillHub 同号）**：① **厂商官方白名单对齐上游**：`official_orgs` 由 8 个扩至 78 个——来源为 TrustedSkills 的 vendor allowlist（`growsontrees/trustedskills-site` `lib/skill-config.ts` 的 `OFFICIAL_ORGS`，commit `b791ff89077c324ae703fa0ded7ecb4da93d05ec`／2026-10-11），`config/rules.json` 与 `common.DEFAULT_RULES` 同步，外部配置仍可覆盖 ② **A+ 判词补限定**：运行时判词、档位表加「仅指发布方身份，不是代码审查或安全保证」 ③ **praccheck 修误报与漏报**：硬编码绝对路径只扫运行时代码（注释／三引号文档字符串／输出文案豁免，输出语句内含执行调用不豁免）；第三方依赖扫描剥离注释与文档字符串、排除随包本地模块、补 JS/TS `require`／`import` 识别 ④ **upstream.py 的 UA 不再写死版本号**（改走 `common.user_agent()`，随 frontmatter 版本变化） ⑤ **补齐署名与 LICENSE**：frontmatter 增 `author`、正文末加署名行、新增 MIT `LICENSE`。自建技能无上游（U2：无更新）。四套测试 60/60。
 - **2026-12-10 v1.3.1（GitHub，SkillHub 同号）**：新增第三维——`scripts/upstream.py`「上游更新核验」（476 行，纯标准库）——回答前三部分都不管的时间问题：**上游自本地基线以来动没动、动了哪些文件、有没有碰到本地改过的地方**。三级判据逐级降级：台账基线 commit 走 compare（最准）→ 只有扫描时间走 `commits?since=`（准到提交）→ 只有仓库名走 `pushed_at`（最粗）。配套三条口径：版本号不可作更新判据（book-to-skill 落后 30 笔而 pyproject 仍 1.4.0）；限流一律报「？ API受限」，绝不判「上游无更新」；App 型上游跳出仓库比对、标「人工」。同版修 v1.3.0 的两处静默截断（本地读取只取前 20000 字找仓库链接 → 改全文），book-to-skill 上游由误取 `copilot/skills` 纠正为真上游 `virgiliojr94/book-to-skill`。**版本史说明**：v1.3.0 为本地中间版、从未发布，并入 v1.3.1 首发（不另发 1.3.0，免留空档）。
 - **2026-11-02 v1.2.2（GitHub，SkillHub 同号）**：逐条整改 v1.2.1 评测（versionId 478512，均分 4.753）点名的问题——① **置信度输出**：报告新增置信度列（高＝GitHub 实测／中＝本地元数据名单台账／低＝证据不足），把「结论有多硬」摊开给使用者 ② **断网不丢结论**：离线时本地可判项（自建/改造、市场件背书）照给，只把需联网实测的权威档位标「？ 上游未查询」；断网原因拆分为「？ API受限」与「？ 网络不可达」 ③ **限流识别全覆盖**：403/429 的全部形态（429 空 body、二次限流、abuse detection、Retry-After）一律判受限，不再漏判成「仓库不存在」而冤枉成 D 档 ④ **厂商官方优先于星数**：多候选仓库时官方 org 压过高星非官方 ⑤ **跨平台扫描根自动发现**：不再硬绑 ~/.workbuddy/skills，按环境变量→多平台候选顺序探测，报告抬头写明本次扫描根 ⑥ **判定规则外部可配置**：官方 org 白名单／自建名单／星数阈值／命名空间移至 `config/rules.json`（默认值与 1.2.1 一致，支持 `--rules` 与 `SKILL_ORIGIN_RULES`） ⑦ **统一错误码**：新增公共层 `scripts/common.py`，全站错误形如 `❌ [E_XXX] 说明`；praccheck 补齐目录/参数异常拦截（旧版吐裸 traceback） ⑧ **零网络强隔离**：样例脚本执行时注入阻断外网的代理环境并清除 `GITHUB_TOKEN`；新增 `--no-exec` 彻底不执行 ⑨ **需求匹配三通道**：关键词命中＋bigram 重合＋能力类目同义映射，并列出未命中词 ⑩ **修两处误报/失真**：测试夹具里的路径字面量不再被误报为「硬编码绝对路径」；凭证提示区分「可选配置」与「必需自备」 ⑪ 文档示例换成真实输出（原 100/100 示例早已失真）⑫ 新增 `scripts/test_common.py`（16 用例），四套测试共 50 用例全绿。
 

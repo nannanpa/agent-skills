@@ -7,6 +7,12 @@
   T3 描述含动作词但无载体 → 疑似夸大
   T4 --need 需求匹配返回 fit
   T5 脚本含硬编码路径 → 运行风险 warn
+  T6 注释/判据原文里的路径 → 不误报（v1.2.3）
+  T7 print/die 提示文案里的路径 → 不误报（v1.2.3）
+  T8 输出语句内含 open()/Path() 等执行调用的路径 → 仍须命中（防漏报）
+  T9 注释英文散文与技能自带包/子包 → 不误报第三方依赖（v1.2.3）
+  T10 JS require/import 第三方包 → 命中；Node 内置与相对路径 → 不误报（防漏报）
+  T11 Python 真第三方依赖 → 仍须命中（防漏报）
 """
 from __future__ import annotations
 
@@ -75,6 +81,85 @@ def test_hardcoded_path_warn():
         r = pq.praccheck(_mk(Path(tmp), "hc", body=body, script=script))
         msgs = [m for _, m in r["findings"]]
         assert any("硬编码" in m for m in msgs), f"应提示硬编码路径，实得 {msgs}"
+
+
+def test_comment_criterion_path_no_false_positive():
+    script = (
+        '// §4：写死路径零命中（判据原文：grep -rn "/Users/mabin" scripts/ 零命中）\n'
+        '/* 多行块注释：/Users/mabin/.workbuddy/skills 只作说明 */\n'
+        'const x = 1;\n'
+    )
+    body = "# 标题\n## FAQ\nq?\n## 示例\n```\nok\n```\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        r = pq.praccheck(_mk(Path(tmp), "cmt", body=body, script=script))
+        msgs = [m for _, m in r["findings"]]
+        assert not any("硬编码" in m for m in msgs), f"注释判据原文不应误报，实得 {msgs}"
+
+
+def test_output_message_path_no_false_positive():
+    script = (
+        "print('安装：pip install python-docx', file=sys.stderr)\n"
+        "print('（本机隔离环境：/Users/mabin/.workbuddy/binaries/python/envs/default/bin/pip install python-docx）',\n"
+        "      file=sys.stderr)\n"
+    )
+    body = "# 标题\n## FAQ\nq?\n## 示例\n```\nok\n```\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        r = pq.praccheck(_mk(Path(tmp), "msg", body=body, script=script))
+        msgs = [m for _, m in r["findings"]]
+        assert not any("硬编码" in m for m in msgs), f"提示文案不应误报，实得 {msgs}"
+
+
+def test_output_with_exec_still_warns():
+    script = "print(open('/Users/whoami/.config/foo.json').read())\n"
+    body = "# 标题\n## FAQ\nq?\n## 示例\n```\nok\n```\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        r = pq.praccheck(_mk(Path(tmp), "execmsg", body=body, script=script))
+        msgs = [m for _, m in r["findings"]]
+        assert any("硬编码" in m for m in msgs), f"输出语句内的真执行路径不得漏报，实得 {msgs}"
+
+
+def test_local_pkg_and_prose_no_third_party_false_positive():
+    script = (
+        '"""from the final narrated PPTX.\n'
+        'from every pure key than drift explains.\n"""\n'
+        "from mypkg.cli import main\n"
+        "from my_skill.util import helper\n"
+    )
+    body = "# 标题\n## FAQ\nq?\n## 示例\n```\nok\n```\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        d = _mk(Path(tmp), "my-skill", body=body, script=script)
+        (d / "scripts" / "mypkg").mkdir()
+        r = pq.praccheck(d)
+        msgs = [m for _, m in r["findings"]]
+        assert not any("第三方库" in m for m in msgs), f"本地包与散文不应误报第三方依赖，实得 {msgs}"
+
+
+def test_js_third_party_no_miss():
+    js = (
+        "const fs = require('fs');\n"
+        "const path = require('path');\n"
+        "const local = require('./common');\n"
+        "const { chromium } = require('playwright');\n"
+        "import yaml from 'js-yaml';\n"
+    )
+    body = "# 标题\n## FAQ\nq?\n## 示例\n```\nok\n```\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        d = _mk(Path(tmp), "jsdep", body=body)
+        sd = d / "scripts"; sd.mkdir()
+        (sd / "run.js").write_text(js, encoding="utf-8")
+        r = pq.praccheck(d)
+        msgs = [m for _, m in r["findings"] if "第三方库" in m]
+        assert msgs and "playwright" in msgs[0] and "js-yaml" in msgs[0], f"JS 第三方依赖不得漏报，实得 {msgs}"
+        assert "fs" not in msgs[0] and "path" not in msgs[0] and "./common" not in msgs[0], f"内置/相对路径不应误报，实得 {msgs}"
+
+
+def test_python_third_party_still_warns():
+    script = "import pandas as pd\n"
+    body = "# 标题\n## FAQ\nq?\n## 示例\n```\nok\n```\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        r = pq.praccheck(_mk(Path(tmp), "pydep", body=body, script=script))
+        msgs = [m for _, m in r["findings"] if "第三方库" in m]
+        assert msgs and "pandas" in msgs[0], f"Python 真第三方依赖不得漏报，实得 {msgs}"
 
 
 def main():

@@ -113,13 +113,29 @@ def describe_root(base, origin):
 
 
 # ── 可配置判定规则 ────────────────────────────────────────────────────────
-# 默认值与 v1.2.1 内置常量完全一致（零配置行为不变），只是搬到可外部覆盖的位置。
+# 默认值与 config/rules.json 同步；2026-12-24 起 official_orgs 对齐上游
+# TrustedSkills 的 vendor allowlist（追加 70 个，保留本机独有 googleworkspace）。
+# 外部配置（--rules / SKILL_ORIGIN_RULES / config/rules.json）仍可覆盖。
 DEFAULT_RULES = {
     "top_star": 1000,          # >= 此星数视为行业顶流（B 档）
     "low_star": 100,           # < 此星数视为低星（D 档）
     "official_orgs": [
-        "anthropics", "openai", "google-labs-code", "google-gemini",
-        "googleworkspace", "microsoft", "github", "vercel-labs",
+        "anthropics", "apify", "apollographql", "auth0", "automattic",
+        "axiomhq", "base", "better-auth", "bitwarden", "brave",
+        "browser-use", "browserbase", "callstackincubator", "clerk",
+        "clickhouse", "cloudflare", "coderabbitai", "coinbase", "dagster-io",
+        "datadog-labs", "dbt-labs", "denoland", "elevenlabs", "encoredev",
+        "expo", "facebook", "figma", "firebase", "firecrawl", "flutter",
+        "getsentry", "github", "google-gemini", "google-labs-code",
+        "hashicorp", "huggingface", "kotlin", "langchain-ai", "langfuse",
+        "launchdarkly", "livekit", "makenotion", "mapbox", "mastra-ai",
+        "mcp-use", "medusajs", "microsoft", "n8n-io", "neondatabase",
+        "nuxt", "openai", "openshift", "planetscale", "posthog", "prisma",
+        "pulumi", "pytorch", "redis", "remotion-dev", "resend", "rivet-dev",
+        "runwayml", "sanity-io", "semgrep", "streamlit", "stripe", "supabase",
+        "sveltejs", "tinybirdco", "tldraw", "triggerdotdev", "upstash",
+        "vercel", "vercel-labs", "webflow", "wix", "wordpress",
+        "googleworkspace",
     ],
     "self_built": [
         "zhiduku", "hongloumeng", "pdf-to-md", "read-oversized-image",

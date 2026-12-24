@@ -3,7 +3,7 @@ name: skill-origin
 description: 技能溯源核验 + 实用度核查——双维度判断已安装技能「正不正宗」与「实不实用」，每条结论附置信度（高/中/低）以区分证据强度。正宗度：原创度/官方首发/行业权威版本，经 _skillhub_meta.json + GitHub 公开数据四级判定出换源建议（厂商官方优先于星数；限流/断网一律不判无背书，断网时本地可判项照给）；实用度：装后核查好不好使、值不值得留（结构齐备/三件套/描述诚实/运行风险/需求匹配/实跑验证），纯本地零网络。默认扫描根跨平台自动发现，判定阈值与名单可用 config/rules.json 外部配置。与官方 skills-sec-audit 互补：sec-audit 管安全，本技能管正宗+实用+上游更新。上游更新：读台账基线 commit 走 GitHub compare，出待吸收提交与是否触及本地改造点。触发词：技能溯源、核验技能、正版、原创度、查来源、权威吗、技能好不好使、值不值得留、装后核查、技能质量。
 slug: skill-origin
 displayName: 技能溯源核验
-version: 1.3.1
+version: 1.4.0
 summary: 双维度核验已安装技能：正宗度（原创/首发/权威版本，四级判定+置信度+换源建议）+ 实用度（装后核查好不好使，纯本地零网络）。纯 Python 标准库，零依赖、零配置、开箱即用；断网时本地可判项照给
 license: MIT
 tags:
@@ -12,6 +12,7 @@ tags:
   - 开源
   - 安全审计
   - 开发者工具
+author: 马斌（nannanpa）
 ---
 
 # 技能溯源核验（Provenance Audit）
@@ -211,7 +212,7 @@ python3 scripts/upstream.py all --json           # 机读
 - **GitHub 限流了怎么办？** 报告不会因此误判——限流时档位标为"？ API受限"（**限流≠无背书**，稍后重跑即可，不会误判成 D 档）。v1.2.2 起 403/429 的**全部形态**（二次限流、abuse detection、Retry-After、429 空响应体）均能识别，不再漏判成「仓库不存在」而冤枉成 D 档。等几分钟重跑即可；高频核验可设环境变量 `GITHUB_TOKEN` 提额（默认匿名、零配置开箱即用）。
 - **断网了还能用吗？** 能。v1.2.2 起**离线也会给出本地可判项**（自建/改造、市场件背书照判），只把需要联网实测的权威档位（B/B-/A+/C）标为「？ 上游未查询」，联网后重跑即可补全。断网原因也分开报：限流（？ API受限）等配额恢复，网络不可达（？ 网络不可达）则改网络。
 - **「置信度」怎么读？** 它不是给档位打折，而是告诉你**这条结论有多硬**：高＝GitHub 公开数据实测（可复核、有时间戳）；中＝本地元数据/名单/台账（未与平台核对，可被伪造）；低＝证据不足或未能取证。所以「A 官方背书（置信度中）」不等于「A+ 厂商官方（置信度高）」的分量。
-- **厂商白名单（A+ 档的依据）怎么维护？** v1.2.2 起**不必改代码**——直接编辑 `config/rules.json` 的 `official_orgs` 即可（也可 `--rules <路径>` 或环境变量 `SKILL_ORIGIN_RULES`）。默认值与 v1.2.1 完全一致，零配置行为不变。同一个文件里还能改星数阈值（`top_star`/`low_star`）、自建名单（`self_built`）与命名空间（`own_namespace`）。
+- **厂商白名单（A+ 档的依据）怎么维护？** v1.2.2 起**不必改代码**——直接编辑 `config/rules.json` 的 `official_orgs` 即可（也可 `--rules <路径>` 或环境变量 `SKILL_ORIGIN_RULES`）。2026-12-24 起这份名单对齐上游 TrustedSkills 的 vendor allowlist（`growsontrees/trustedskills-site` `lib/skill-config.ts` 的 `OFFICIAL_ORGS`，注释标明来自 `skills.sh/official` 导出；基线 commit `b791ff89077c324ae703fa0ded7ecb4da93d05ec` / 2026-10-11），共 78 个 org（含本机原有 `googleworkspace`）；内置默认值与之同步，外部配置仍可覆盖。同一个文件里还能改星数阈值（`top_star`/`low_star`）、自建名单（`self_built`）与命名空间（`own_namespace`）。
 - **别的平台/别的 agent 环境也能用吗？** 能。默认扫描根现在**跨平台自动发现**（WorkBuddy / Claude Code / ~/.config / ~/.codex / ~/.agents / ~/.gemini / Windows %LOCALAPPDATA%、%APPDATA%），报告抬头会写明本次扫的是哪个根；仍可用 `--dir` 覆盖，也可用 `SKILL_ORIGIN_SKILLS_DIR` 环境变量固定。
 - **本技能做签名校验吗？** **不做**。没有通用签名方案，A/A+ 档基于本地未签名元数据或 GitHub 公开数据，**不构成供应链完整性保证**。这一点刻意写明，不假装覆盖。
 - **实跑验证会真的执行我的脚本吗？** 会执行**显式样例脚本**（`demo`/`example`/`run_example` 等），但 v1.2.2 起执行时**注入阻断外网的代理环境并清除 `GITHUB_TOKEN`**，子进程发不出网络请求；不跑主入口无参调用。要完全不动任何脚本，加 `--no-exec`。
@@ -244,7 +245,7 @@ python3 scripts/upstream.py all --json           # 机读
 | 档位 | 置信度 | 判定条件 | 含义与建议 |
 |---|---|---|---|
 | **自建/改造** | 中 | 满足其一即判：① 在 `SELF_BUILT` 名单内**且非**自带安装元数据 ② 安装元数据 `slug`+`namespace=indiv-mabin` **双字段自洽**（slug 须与目录名同源：`目录名==slug` 或 `目录名==slug+"__"+后缀`）③ 有**非空** `UPSTREAM-MERGE.md` 且未声明外部来源 ④ frontmatter 声明 `agent_created: true` | **判词去绝对化**："均为本地证据、未与平台核对，可被伪造——不证明原创、不构成授权依据"。空台账不计数。来源证据写进 `source_evidence`（名单/命名空间/台账/frontmatter） |
-| **A+ 厂商官方** | 高 | 上游仓库属厂商官方 org（`OFFICIAL_ORGS` 白名单：anthropics、openai、google-labs-code、microsoft、vercel-labs 等） | 最高背书，比星数更硬。**选仓时官方优先**：多个候选仓库中，官方 org 一律压过高星非官方 |
+| **A+ 厂商官方** | 高 | 上游仓库属厂商官方 org（`OFFICIAL_ORGS` 白名单：anthropics、openai、google-labs-code、microsoft、vercel-labs 等，2026-12-24 起共 78 个） | 最高背书，比星数更硬（**仅指发布方身份，不是代码审查或安全保证**）。**选仓时官方优先**：多个候选仓库中，官方 org 一律压过高星非官方 |
 | **A 官方背书** | 中 | 元数据 `source=marketplace` **且含** `skillId` **或** `installedContentHash` **且非** `preinstalledTemplate` | 市场分发记录（本地声明，未与平台核对、可被伪造）可放心使用；缺二者或属预置模板**不授此档**，落 D/？ |
 | **B 行业顶流** | 高 | 上游仓库 ≥1000★ 且非 fork（作者本人仓库为最权威形态） | 已是最权威版本 |
 | **B- 中坚来源** | 高 | 上游仓库 100★≤星数<1000★ 且非 fork | 已有权威上游、具一定社区背书，可用；如需官方/最新优先可对比升级 |
@@ -302,3 +303,7 @@ python3 scripts/upstream.py all --json           # 机读
 - 统一入口（v1.2.0）：`python3 scripts/origin.py <名称>` 一次出双维合并报告；全量 `all`，离线 `all --no-network`
 - 本技能为自建（2026-10-12 由实际溯源实战固化），无上游；v1.1.0 新增 scripts/praccheck.py（实用度核查），v1.2.0 新增 scripts/origin.py（统一入口），v1.2.2 新增 scripts/common.py（公共层）与 config/rules.json（可配置规则），v1.3.0 新增 scripts/upstream.py（上游更新核验）；v1.3.1 修该脚本两处静默截断（只读前 20000 字找仓库链接 → 全文），book-to-skill 实测由误取 `copilot/skills` 纠正为真上游 `virgiliojr94/book-to-skill`；五者形成「正宗 + 实用 + 上游更新 + 一站式入口 + 可配置」体系
   - **upstream.py 依赖台账存在**：没有 `UPSTREAM-MERGE.md` 的技能它只能报“无台账”（本机 70 个技能中 7 个有）。这是设计取舍——提交级比对必须有基线 commit，不能猜。
+
+---
+
+> 作者：马斌（nannanpa），于 macOS WorkBuddy 环境开发。

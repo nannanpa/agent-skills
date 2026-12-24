@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 
 API = "https://api.github.com"
-UA = "skill-origin-upstream/1.3.1"
+UA = common.user_agent("skill-origin-upstream")  # 不写死版本，随 SKILL.md frontmatter 走
 TIMEOUT = 15
 
 # 台账文件名与关键字段

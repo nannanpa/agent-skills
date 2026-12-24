@@ -53,6 +53,130 @@ STD_FALLBACK = {
 
 HARDCODED_PATH_RE = re.compile(r'/Users/[^\s\x22\x27)]+|/home/[^\s\x22\x27)]+')
 ENV_HINT = re.compile(r"环境变量|API[ _]?KEY|密钥|api[_ ]?key|access[_ ]?key", re.I)
+OUTPUT_CALL_RE = re.compile(
+    r"^\s*(?:print|die|console\.(?:log|error|warn|info)|sys\.stderr\.write|process\.stderr\.write)\s*\("
+)
+EXEC_IN_OUTPUT_RE = re.compile(
+    r"\b(?:open|Path|exec|eval|subprocess|os\.system|require|read_text|write_text)\s*\("
+)
+# Node 常见内置模块（零依赖，不依赖本机是否装有 node）
+NODE_BUILTINS = frozenset((
+    "assert", "async_hooks", "buffer", "child_process", "cluster", "console",
+    "constants", "crypto", "dgram", "diagnostics_channel", "dns", "domain",
+    "events", "fs", "http", "http2", "https", "inspector", "module", "net",
+    "os", "path", "perf_hooks", "process", "punycode", "querystring", "readline",
+    "repl", "stream", "string_decoder", "sys", "timers", "tls", "trace_events",
+    "tty", "url", "util", "v8", "vm", "wasi", "worker_threads", "zlib",
+))
+JS_IMPORT_RE = re.compile(
+    r"require\(\s*['\"]([^'\"]+)['\"]\s*\)|"
+    r"(?:^|[\s;])(?:import|export)\s+(?:[^'\"\n]*?\s+from\s+)?['\"]([^'\"]+)['\"]"
+)
+
+
+def _strip_comments(line: str, in_block: bool, in_triple: str = ""):
+    """去注释（#、//、/* */）与 Python 三引号文档字符串；字符串内不处理。
+
+    返回 (代码部分, 是否仍在块注释中, 是否仍在三引号字符串中)。
+    """
+    out, quote, i = [], None, 0
+    while i < len(line):
+        ch = line[i]
+        nxt = line[i + 1] if i + 1 < len(line) else ""
+        if in_block:
+            if ch == "*" and nxt == "/":
+                in_block = False
+                i += 2
+            else:
+                i += 1
+            continue
+        if in_triple:
+            if line.startswith(in_triple, i):
+                in_triple = ""
+                i += 3
+            else:
+                i += 1
+            continue
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < len(line):
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in "\"'" and line.startswith(ch * 3, i):
+            in_triple = ch * 3
+            i += 3
+            continue
+        if ch in "'\"`":
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "#" or (ch == "/" and nxt == "/"):
+            break
+        if ch == "/" and nxt == "*":
+            in_block = True
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out), in_block, in_triple
+
+
+def _paren_delta(code: str) -> int:
+    """统计代码行括号净增量（忽略字符串内括号）。"""
+    delta, quote, i = 0, None, 0
+    while i < len(code):
+        ch = code[i]
+        if quote:
+            if ch == "\\" and i + 1 < len(code):
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+        elif ch in "'\"`":
+            quote = ch
+        elif ch in "([{":
+            delta += 1
+        elif ch in ")]}":
+            delta -= 1
+        i += 1
+    return delta
+
+
+def _runtime_code_only(text: str) -> str:
+    """仅保留运行时代码：剥离注释与诊断/提示文案（print/die 等）里的路径字面量。
+
+    v1.2.3：v1.2.2 已豁免测试夹具，但全文扫 HARDCODED_PATH_RE 仍会把
+    「写死路径零残留」判据原文注释、缺依赖时的安装提示文案误报为运行时风险。
+    注释与输出文案都不参与本脚本执行，不会导致换机失败；若输出语句内含
+    open()/Path()/subprocess 等执行调用，则不豁免，避免漏报真风险。
+    """
+    kept, msg_depth, msg_buf, in_block, in_triple = [], 0, [], False, ""
+    for raw in text.splitlines():
+        code, in_block, in_triple = _strip_comments(raw, in_block, in_triple)
+        if msg_depth > 0:
+            msg_buf.append(code)
+            msg_depth += _paren_delta(code)
+            if msg_depth <= 0:
+                if EXEC_IN_OUTPUT_RE.search("\n".join(msg_buf)):
+                    kept.append("\n".join(msg_buf))
+                msg_buf, msg_depth = [], 0
+            continue
+        if OUTPUT_CALL_RE.match(code):
+            msg_buf = [code]
+            msg_depth = _paren_delta(code)
+            if msg_depth <= 0:
+                if EXEC_IN_OUTPUT_RE.search(code):
+                    kept.append(code)
+                msg_buf, msg_depth = [], 0
+            continue
+        kept.append(code)
+    return "\n".join(kept)
 
 SCRIPT_EXT = (".py", ".sh", ".js", ".ts", ".rb", ".go", ".pl")
 
@@ -141,13 +265,55 @@ def check_overpromise(skill_dir: Path, scripts, description: str, has_refs: bool
     return ("ok", "描述偏说明型，无明显夸大")
 
 
-def check_runnability(scripts):
+def local_module_names(skill_dir, scripts):
+    """本机随技能落盘的模块/包名，不属于需安装的第三方依赖。
+
+    三类来源：①本技能 scripts/ 下 .py 文件名与子包目录名；②技能根包名
+    （book-to-skill → book_to_skill）与 scripts 包名；③本机同目录其它技能
+    scripts/ 下的 .py（如 docs-lint 动态加载 docx-track-changes-wps 的 docx_read.py）。
+    """
+    names = {s.stem for s in scripts}
+    if skill_dir:
+        sd = skill_dir / "scripts"
+        if sd.is_dir():
+            names.update(p.name for p in sd.iterdir()
+                         if p.is_dir() and not p.name.startswith("."))
+            names.add("scripts")
+        names.add(skill_dir.name)
+        names.add(skill_dir.name.replace("-", "_"))
+        root = skill_dir.parent
+        if root.is_dir():
+            for d in root.iterdir():
+                ssd = d / "scripts"
+                if ssd.is_dir():
+                    for f in ssd.rglob("*.py"):
+                        names.add(f.stem)
+    return names
+
+
+def js_import_modules(code):
+    """抽 JS/TS 的 require('pkg') 与 import/export ... from 'pkg' 顶层包名。"""
+    mods = set()
+    for m in JS_IMPORT_RE.finditer(code):
+        spec = m.group(1) or m.group(2) or ""
+        if not spec or spec.startswith((".", "/", "~")):
+            continue
+        if spec.startswith("@"):
+            parts = spec.split("/")
+            if len(parts) >= 2 and parts[0] == "@":
+                mods.add("/".join(parts[:2]))
+        else:
+            mods.add(spec.split("/")[0])
+    return mods
+
+
+def check_runnability(scripts, skill_dir=None):
     findings = []
     third_party = set()
     hardcoded = False
     std = std_modules()
     self_path = Path(__file__).resolve()
-    local_mods = {s.stem for s in scripts}  # 技能自带脚本，互 import 不算第三方依赖
+    local_mods = local_module_names(skill_dir, scripts)  # 随技能落盘的脚本/子包，不算第三方
     for s in scripts:
         if s.resolve() == self_path:  # 跳过本脚本自身，避免扫描自己的源码产生自匹配
             continue
@@ -156,17 +322,24 @@ def check_runnability(scripts):
             # 旧版会把它们误报成「换机可能失败」——误报会让使用者不信任本工具的告警。
             continue
         t = read_text(s)
-        if HARDCODED_PATH_RE.search(t):
+        # v1.2.3：只对运行时代码判硬编码路径与依赖，注释中的判据原文、散文与提示文案不算
+        code = _runtime_code_only(t)
+        if HARDCODED_PATH_RE.search(code):
             hardcoded = True
-        for m in re.finditer(r"^\s*(?:import|from)\s+([A-Za-z_][\w.]*)", t, re.M):
+        for m in re.finditer(r"^\s*(?:import|from)\s+([A-Za-z_][\w.]*)", code, re.M):
             mod = m.group(1).split(".")[0]
             if mod in std or mod in local_mods:
                 continue
             third_party.add(mod)
+        if s.suffix.lower() in (".js", ".ts"):
+            for mod in js_import_modules(code):
+                if mod in NODE_BUILTINS or mod in local_mods:
+                    continue
+                third_party.add(mod)
     if hardcoded:
         findings.append(("warn", "脚本含硬编码绝对路径，换机/换用户可能失败，建议参数化"))
     if third_party:
-        findings.append(("warn", "依赖第三方库：%s（需 pip 安装，非开箱即用）" %
+        findings.append(("warn", "依赖第三方库：%s（需安装，非开箱即用）" %
                          ", ".join(sorted(third_party))))
     return findings
 
@@ -413,7 +586,7 @@ def praccheck(skill_dir: Path, need: str = "", exec_ok: bool = True):
         if e > 0:
             body_len = len(text_all[e + 4:])
     over = check_overpromise(skill_dir, scripts, desc, has_refs, body_len)
-    run = check_runnability(scripts)
+    run = check_runnability(scripts, skill_dir)
     env = check_env_need(text_all)
     smoke = runtime_smoke(skill_dir, scripts)  # 实跑冒烟(骨架)
     ex = example_run(skill_dir, scripts, exec_ok=exec_ok)  # 实跑验证(长大层)：样例执行 + 输出核对
