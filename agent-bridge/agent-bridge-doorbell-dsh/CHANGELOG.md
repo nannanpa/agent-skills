@@ -2,6 +2,13 @@
 
 按版本倒序。只记“改了什么、为什么改”，不重复 README。
 
+## v0.5.1（2026-12-29）· 兼容 DSH 0.4.0-rc.1：扩 engines.dsh 声明
+
+**起因**：DSH 0.4.0-rc.1（2026-12-27 发布）不在 `^0.3.0-rc.2` 范围内，兼容检查 `semver.satisfies(runtime, range, {includePrerelease:true})` 一票否决，插件页显示「未运行／不兼容」、插件代码一行未执行。逐项核对本机 0.4 源码与官方升级指南，插件所用 surface（`ctx.on` 两参、事件名、`agents`/`sessionController`/`workspaceRegistry`、`source:{kind:'user'}`）均仍在，属声明过期而非接口断裂。
+- `engines.dsh` 扩为 `^0.3.0-rc.2 || ^0.4.0-rc.1`：显式两档，不替未发布的 0.5/1.0 担保。
+- `package.json` 升 0.5.1；`test/config.test.mjs` 补 `engines.dsh` 断言与版本断言。
+- **本机 live 实测通过**：15:18:18 重载后 `[init] 门铃挂上 v0.5.0 mode=active 端点=dsh bindings=6`（当时尚未升版号）无报错；15:19:37 投测试桥函，`[ring] woke=... via=fs-watch created=1 reason=new-thread-created` 自动新建会话并注入，DSH 回执确认由门铃自动注入，线程回执即终。
+
 ### 发布前静态审修正（2026-12-22，仍属 v0.5.0）
 - **包名归一**：`client.js` 的模块 id／BUNDLE、`cordis.patch.yml` 的 Host 行名由本地开发名改为正式包名 `agent-bridge-doorbell-dsh`——否则干净环境装包后 Host 行解析不到、client 工厂 id 无人认领、插件页开关不显示。
 - **死绑分流闭合**：拆「可留集」（持久 workspace 成员且未归档）与「可投集」（当前 live 非子代理未归档）。`pruneBindingsNow` 用可留∪可投判绑定死活，registry 不可用时 fail-open 跳过不删；`chooseTarget` 的绑定目标暂不可投但仍在可留集时保留绑定、暂缓下轮再试，只有归档或不在持久名单才删绑回落。

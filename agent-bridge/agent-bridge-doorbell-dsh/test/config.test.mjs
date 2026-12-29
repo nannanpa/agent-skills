@@ -28,10 +28,11 @@ test('heavyPressure/heavyMessages 只留兼容字段并标已废弃（不再参�
   assert.match(String(Config.dict.heavyMessages.meta.description || ''), /已废弃/);
 });
 
-test('package.json／locale／client：0.5.0, displayName=自动叫醒, 短描述, 开关在 plugins.bundle.config', () => {
+test('package.json／locale／client：0.5.1, displayName=自动叫醒, 短描述, 开关在 plugins.bundle.config', () => {
   const here = fileURLToPath(new URL('..', import.meta.url));
   const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.5.0');
+  assert.equal(pkg.version, '0.5.1');
+  assert.equal(pkg.engines.dsh, '^0.3.0-rc.2 || ^0.4.0-rc.1', '须同时接受 DSH 0.3 与 0.4');
   assert.equal(pkg.displayName, '自动叫醒');
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings'));
   const zh = JSON.parse(readFileSync(join(here, 'locale', 'zh.json'), 'utf8'));
