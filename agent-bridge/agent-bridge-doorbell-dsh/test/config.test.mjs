@@ -53,3 +53,12 @@ test('package.json／locale／client：0.5.1, displayName=自动叫醒, 短描�
   const readme = readFileSync(join(here, 'README.md'), 'utf8');
   assert.match(readme, /三种状态/);
 });
+
+test('0.5.1 署名：author 与随包 LICENSE 齐全', () => {
+  const here = fileURLToPath(new URL('..', import.meta.url));
+  const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+  assert.equal(pkg.author, '马斌（nannanpa）');
+  assert.ok(pkg.files.includes('LICENSE'), 'files 须含 LICENSE');
+  const license = readFileSync(join(here, 'LICENSE'), 'utf8');
+  assert.match(license, /Copyright \(c\) 2026 nannanpa/);
+});
