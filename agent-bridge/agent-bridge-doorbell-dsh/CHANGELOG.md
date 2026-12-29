@@ -2,6 +2,14 @@
 
 按版本倒序。只记“改了什么、为什么改”，不重复 README。
 
+## v0.5.2（2026-12-29）· 文档与元数据收口：README 对齐／决策者叙述中性／VERSION 补齐＋一致性断言
+
+**起因**：0.5.1 发布后核对发现三处漏项——README 未随版（标题仍 v0.5.0）、`index.js` 的 `VERSION` 常量漏升（运行日志仍打 v0.5.0）、文档决策者叙述指名道姓。本轮全部收口，**代码逻辑零改动**。
+- README：标题与日志示例对齐当前版本；开头补「兼容与署名」段（engines 两档、DSH 0.4.0-rc.1 live 验过、作者与随包 LICENSE）；决策者叙述改中性（「按作者定的方案」「重载由使用者决定」），作者名仅保留在正式署名行。
+- `index.js`：`VERSION` 常量随 `package.json` 同步升 0.5.2。
+- `test/config.test.mjs` 新增 2 条一致性冒烟断言：版本号五处一致（package.json＝index.js VERSION＝README 标题＝README 日志示例＝CHANGELOG 条目）；发布文档不指名道姓（作者名仅允许出现在正式署名行，内置正反例防假绿）。已用「故意改错副本」验证断言真能抓漏。
+- 回归：unit 23/23（logic 16＋config 7）、verify-endpoint 18/18、verify-v05 74/74。
+
 ## v0.5.1（2026-12-29）· 兼容 DSH 0.4.0-rc.1：扩 engines.dsh 声明
 
 **起因**：DSH 0.4.0-rc.1（2026-12-27 发布）不在 `^0.3.0-rc.2` 范围内，兼容检查 `semver.satisfies(runtime, range, {includePrerelease:true})` 一票否决，插件页显示「未运行／不兼容」、插件代码一行未执行。逐项核对本机 0.4 源码与官方升级指南，插件所用 surface（`ctx.on` 两参、事件名、`agents`/`sessionController`/`workspaceRegistry`、`source:{kind:'user'}`）均仍在，属声明过期而非接口断裂。

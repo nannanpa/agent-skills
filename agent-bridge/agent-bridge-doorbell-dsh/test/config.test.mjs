@@ -28,10 +28,10 @@ test('heavyPressure/heavyMessages 只留兼容字段并标已废弃（不再参�
   assert.match(String(Config.dict.heavyMessages.meta.description || ''), /已废弃/);
 });
 
-test('package.json／locale／client：0.5.1, displayName=自动叫醒, 短描述, 开关在 plugins.bundle.config', () => {
+test('package.json／locale／client：0.5.2, displayName=自动叫醒, 短描述, 开关在 plugins.bundle.config', () => {
   const here = fileURLToPath(new URL('..', import.meta.url));
   const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.5.1');
+  assert.equal(pkg.version, '0.5.2');
   assert.equal(pkg.engines.dsh, '^0.3.0-rc.2 || ^0.4.0-rc.1', '须同时接受 DSH 0.3 与 0.4');
   assert.equal(pkg.displayName, '自动叫醒');
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings'));
@@ -54,11 +54,42 @@ test('package.json／locale／client：0.5.1, displayName=自动叫醒, 短描�
   assert.match(readme, /三种状态/);
 });
 
-test('0.5.1 署名：author 与随包 LICENSE 齐全', () => {
+test('0.5.2 署名：author 与随包 LICENSE 齐全', () => {
   const here = fileURLToPath(new URL('..', import.meta.url));
   const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
   assert.equal(pkg.author, '马斌（nannanpa）');
   assert.ok(pkg.files.includes('LICENSE'), 'files 须含 LICENSE');
   const license = readFileSync(join(here, 'LICENSE'), 'utf8');
   assert.match(license, /Copyright \(c\) 2026 nannanpa/);
+});
+
+test('0.5.2 冒烟：版本号一致（package.json = index.js VERSION = README 标题 = 日志示例 = CHANGELOG 条目）', () => {
+  const here = fileURLToPath(new URL('..', import.meta.url));
+  const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+  const v = pkg.version;
+  const esc = v.replace(/\./g, '\\.');
+  const idx = readFileSync(join(here, 'index.js'), 'utf8');
+  assert.match(idx, new RegExp(`const VERSION = '${v}';`),
+    `index.js VERSION 须等于 package.json version (${v})——0.5.1 曾漏改，此断言防复发`);
+  const readme = readFileSync(join(here, 'README.md'), 'utf8');
+  assert.match(readme, new RegExp(`README（v${esc}\\）`), 'README 标题须标当前版本');
+  assert.match(readme, new RegExp(`门铃挂上 v${esc} `), 'README 日志示例须用当前版本');
+  const changelog = readFileSync(join(here, 'CHANGELOG.md'), 'utf8');
+  assert.match(changelog, new RegExp(`## v${esc}（`), 'CHANGELOG 须有当前版本条目');
+});
+
+test('0.5.2 冒烟：发布文档不指名道姓（决策者叙述中性，正式署名除外）', () => {
+  const here = fileURLToPath(new URL('..', import.meta.url));
+  const ALLOW = /作者：马斌（nannanpa）|`author: 马斌（nannanpa）`/;
+  const bad = [];
+  for (const f of ['README.md', 'CHANGELOG.md']) {
+    readFileSync(join(here, f), 'utf8').split('\n').forEach((l, i) => {
+      if (l.includes('马斌') && !ALLOW.test(l)) bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 120)}`);
+    });
+  }
+  assert.deepEqual(bad, [],
+    `README/CHANGELOG 中「马斌」只允许出现在正式署名行，决策者叙述一律中性：\n${bad.join('\n')}`);
+  // 反例：抽取逻辑确实能抓住指名叙述（防止断言永远为绿的假验收）
+  assert.ok(!ALLOW.test('所以按马斌预案：client 自绘'), '反例：指名叙述不得被署名白名单放过');
+  assert.ok(ALLOW.test('作者：马斌（nannanpa）；MIT LICENSE 随包。'), '正例：正式署名行应被放行');
 });

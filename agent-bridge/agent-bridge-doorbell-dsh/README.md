@@ -1,6 +1,8 @@
-# agent-bridge 门铃插件 · README（v0.5.0）
+# agent-bridge 门铃插件 · README（v0.5.2）
 
 **定位**：共享目录通讯桥的「门铃」——发现**本端**收件箱有新信 → 叫醒**本端会话**；**协议不在这里**（限三／类型／回执即终全在邮差 `bridge.py` 与发信方）。默认交付＝`mode: observe`（只写日志不叫醒）。
+
+**兼容与署名**：`engines.dsh` 为 `^0.3.0-rc.2 || ^0.4.0-rc.1`（显式两档，不替未发布的 0.5/1.0 担保），兼容 DSH 0.3/0.4，已在 DSH 0.4.0-rc.1 上 live 验过自动叫醒。作者：马斌（nannanpa）；MIT LICENSE 随包。
 
 **两条边界分开说：**
 
@@ -18,7 +20,7 @@
 | 停用 | 任意 | 插件不运行：不叫醒、不监听、不记日志；自动叫醒状态保留 |
 
 - **自动叫醒开关在哪**：插件详情页（Agent Bridge Doorbell 的页面）**第一眼位置**——描述之后、行列表之前（`plugins.bundle.config`）。标签「自动叫醒」；写的是 Host `Config.mode`（volatile），**拨动即写、无需另点保存**，运行中的插件立即更新，不重载。
-- **为什么不直接用 DSH 的行开关**：查过宿主源码（`dsh-client-ui-plugin-manager` 的 `PluginManagerPage.tsx`）——行开关是 `RowSwitch → setRowEnabled(row.entryId, enabled)`，控制的是 loader 的 `row.enabled`（**是否包含/加载这一行**），**不能绑 volatile Config**。所以按马斌预案：client 自绘「自动叫醒」，放到插件详情页。宿主自带的「行启用/停用」「整包启用/停用」仍是加载层开关，一关就是全停；它们不是 mode。
+- **为什么不直接用 DSH 的行开关**：查过宿主源码（`dsh-client-ui-plugin-manager` 的 `PluginManagerPage.tsx`）——行开关是 `RowSwitch → setRowEnabled(row.entryId, enabled)`，控制的是 loader 的 `row.enabled`（**是否包含/加载这一行**），**不能绑 volatile Config**。所以按作者定的方案：client 自绘「自动叫醒」，放到插件详情页。宿主自带的「行启用/停用」「整包启用/停用」仍是加载层开关，一关就是全停；它们不是 mode。
 - 三态短文案（`locale/zh.json` 的 `meta.description`）：`共享目录通讯桥的门铃。插件详情页的「自动叫醒」开关＝开 active／关 observe；总开关停用＝全停。`
 
 ## 选路（v0.5.0 · thread-bindings-only）
@@ -70,12 +72,12 @@
 | `logic.js` | 纯函数：`listMail`／`listStray`／`shouldWake`／`resolveEndpoint`／`parseThread`／`parseBindings`／`parseDeliverTo`／`parseTopic`／`pruneBindings`／`wakeText`。旧 `pickTarget`/`resolveTarget`/`parsePrimary`/`shouldAdopt`/`resolveThreadTarget`/`pressureRatio`/`pickLightestSession` 已删 |
 | `thread-bindings.seed.json` | v0.3.3 迁移种子——**已停用并清空**（legacySessionId=''、threads=[]） |
 | `test/logic.test.mjs` | 20 项单测（含 parseTopic/DeliverTo、prune、wakeText、源码反查） |
-| `test/config.test.mjs` | 4 项：mode 默认/volatile、旧字段废弃、package 0.5.0+displayName |
+| `test/config.test.mjs` | 5 项：mode 默认/volatile、旧字段废弃、package 0.5.1+displayName+engines.dsh、author 与随包 LICENSE |
 | `test/verify-endpoint.mjs` | 端点解析 18 项（v0.5 改用预绑定 t→session-main，仍验五态） |
 | `test/verify-v05.mjs` | v0.5.0 真跑 74 项：绑定延续／紧归档剪绑／55→1／无绑定新建／agents.create 兜底／create 失败／〔投给〕有效·无效·归档·子代理／fresh／无线程／主题只记不投／observe／busy-defer／注入失败闭环／休眠绑定保留暂缓·恢复 live 投回原会话不新建／归档仍在 sessionIds 也剪／registry 不可用 fail-open |
 | `cordis.patch.yml` | bundle 层模板；不含绝对路径与端点名 |
 | `CHANGELOG.md` | 每版改了什么 |
-| `package.json` | v0.5.0；`displayName: 自动叫醒`；Host＋Client；`dsh.client.inject` 含 locale、plugin-manager、ui-settings |
+| `package.json` | v0.5.1；`author: 马斌（nannanpa）`；`LICENSE` 随包；`engines.dsh: ^0.3.0-rc.2 \|\| ^0.4.0-rc.1`；`displayName: 自动叫醒`；Host＋Client；`dsh.client.inject` 含 locale、plugin-manager、ui-settings |
 | `locale/*.json` | 短描述；zh 说明见上（长三态说明在本 README） |
 
 ## 本端与收件箱怎么定（v0.2.0 起不变）
@@ -102,13 +104,14 @@ HOME=$(mktemp -d) node test/verify-endpoint.mjs
 HOME=$(mktemp -d) node test/verify-v05.mjs
 ```
 
-v0.5.0 本次结果：unit 20/20（logic 16＋config 4）、verify-endpoint 18/18、verify-v05 74/74。
+v0.5.1 本次结果：unit 21/21（logic 16＋config 5）、verify-endpoint 18/18、verify-v05 74/74；DSH 0.4.0-rc.1 live 实测通过。
+v0.5.0 当时结果：unit 20/20（logic 16＋config 4）、verify-endpoint 18/18、verify-v05 74/74。
 v0.4.0 的 verify-light（选最轻）、v0.3.3 的 verify-thread（首封投活跃／改绑）、verify-primary（primary 持久化）已随语义作废删除，分别由 `verify-v05.mjs` / `logic.test.mjs` 的对应新断言取代。
 
 ## 怎么装 / 怎么切 active
 
-1. 安装/更新本 bundle 后**重载**由马斌决定（本仓库不自行重载）。看 `~/.agent-bridge/doorbell.log`：
-   - `[init] 门铃挂上 v0.5.0 mode=observe … bindings=N`
+1. 安装/更新本 bundle 后**重载**由使用者决定（本仓库不自行重载）。看 `~/.agent-bridge/doorbell.log`：
+   - `[init] 门铃挂上 v0.5.2 mode=observe … bindings=N`
 2. 切 active：插件详情页（Agent Bridge Doorbell）第一眼处的「自动叫醒」开关拨到**开**（写 `mode: active`，volatile 热切，不用重载）。
 3. 人工转收信：就是外层插件总开关保持启用、**自动叫醒关（observe）**——只监听记日志，不自动叫醒。
 4. 停用整包 = 全停。
@@ -122,7 +125,7 @@ v0.4.0 的 verify-light（选最轻）、v0.3.3 的 verify-thread（首封投活
 - 死绑定：`[bindings] prune …` 会打删了多少条；休眠但仍在持久 workspace 名单的绑定会保留。暂缓投递打 `[bindings] 绑定目标暂不可投（not-live-yet）`。
 - 主题表：`session-topics.json` 只在有真实 `〔主题〕` 且投递成功后出现；没有就从不创建。`grep '\[topics\]'`。
 - **信在那儿却永远不叫**：文件名不合式，看 `[init] 有 N 个文件名不合式`。
-- API 漂移：`agent/turn-stopping`、`steer/followup` 源自 0.2.2-rc.3；`engines.dsh` 已锁。宿主升级后先回 observe 重验。
+- API 漂移：`agent/turn-stopping`、`steer/followup` 源自 0.2.2-rc.3；`engines.dsh` 显式放行 0.3/0.4 两档（不替未发布版本担保）。宿主升级后先回 observe 重验。
 
 ## 边界声明
 
