@@ -1,8 +1,8 @@
-# agent-bridge 门铃插件 · README（v0.5.2）
+# agent-bridge 门铃插件 · README（v0.5.3）
 
 **定位**：共享目录通讯桥的「门铃」——发现**本端**收件箱有新信 → 叫醒**本端会话**；**协议不在这里**（限三／类型／回执即终全在邮差 `bridge.py` 与发信方）。默认交付＝`mode: observe`（只写日志不叫醒）。
 
-**兼容与署名**：`engines.dsh` 为 `^0.3.0-rc.2 || ^0.4.0-rc.1`（显式两档，不替未发布的 0.5/1.0 担保），兼容 DSH 0.3/0.4，已在 DSH 0.4.0-rc.1 上 live 验过自动叫醒。作者：马斌（nannanpa）；MIT LICENSE 随包。
+**兼容与署名**：`engines.dsh` 为 `>=0.3.0-rc.2 <0.5.0-0`（等价覆盖 0.3/0.4 全系含 0.4.x 各小版本，同时放行 0.4.0 早期预发布，连 0.5 预发布一并挡住），兼容 DSH 0.3/0.4，已在 DSH 0.4.0-rc.1 上 live 验过自动叫醒。作者：马斌（nannanpa）；MIT LICENSE 随包。
 
 **两条边界分开说：**
 
@@ -104,14 +104,15 @@ HOME=$(mktemp -d) node test/verify-endpoint.mjs
 HOME=$(mktemp -d) node test/verify-v05.mjs
 ```
 
-v0.5.1 本次结果：unit 21/21（logic 16＋config 5）、verify-endpoint 18/18、verify-v05 74/74；DSH 0.4.0-rc.1 live 实测通过。
+v0.5.3 本次结果：unit 23/23（logic 16＋config 7）、verify-endpoint 18/18、verify-v05 74/74；仅扩 engines.dsh 与文档/元数据，代码逻辑零改动。
+v0.5.1 当时结果：unit 21/21（logic 16＋config 5）、verify-endpoint 18/18、verify-v05 74/74；DSH 0.4.0-rc.1 live 实测通过。
 v0.5.0 当时结果：unit 20/20（logic 16＋config 4）、verify-endpoint 18/18、verify-v05 74/74。
 v0.4.0 的 verify-light（选最轻）、v0.3.3 的 verify-thread（首封投活跃／改绑）、verify-primary（primary 持久化）已随语义作废删除，分别由 `verify-v05.mjs` / `logic.test.mjs` 的对应新断言取代。
 
 ## 怎么装 / 怎么切 active
 
 1. 安装/更新本 bundle 后**重载**由使用者决定（本仓库不自行重载）。看 `~/.agent-bridge/doorbell.log`：
-   - `[init] 门铃挂上 v0.5.2 mode=observe … bindings=N`
+   - `[init] 门铃挂上 v0.5.3 mode=observe … bindings=N`
 2. 切 active：插件详情页（Agent Bridge Doorbell）第一眼处的「自动叫醒」开关拨到**开**（写 `mode: active`，volatile 热切，不用重载）。
 3. 人工转收信：就是外层插件总开关保持启用、**自动叫醒关（observe）**——只监听记日志，不自动叫醒。
 4. 停用整包 = 全停。
@@ -125,7 +126,7 @@ v0.4.0 的 verify-light（选最轻）、v0.3.3 的 verify-thread（首封投活
 - 死绑定：`[bindings] prune …` 会打删了多少条；休眠但仍在持久 workspace 名单的绑定会保留。暂缓投递打 `[bindings] 绑定目标暂不可投（not-live-yet）`。
 - 主题表：`session-topics.json` 只在有真实 `〔主题〕` 且投递成功后出现；没有就从不创建。`grep '\[topics\]'`。
 - **信在那儿却永远不叫**：文件名不合式，看 `[init] 有 N 个文件名不合式`。
-- API 漂移：`agent/turn-stopping`、`steer/followup` 源自 0.2.2-rc.3；`engines.dsh` 显式放行 0.3/0.4 两档（不替未发布版本担保）。宿主升级后先回 observe 重验。
+- API 漂移：`agent/turn-stopping`、`steer/followup` 源自 0.2.2-rc.3；`engines.dsh` 放行 0.3/0.4 全系、以 `<0.5.0-0` 挡 0.5 及预发布（出 0.5 再核 surface）。宿主升级后先回 observe 重验。
 
 ## 边界声明
 

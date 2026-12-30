@@ -28,11 +28,11 @@ test('heavyPressure/heavyMessages 只留兼容字段并标已废弃（不再参�
   assert.match(String(Config.dict.heavyMessages.meta.description || ''), /已废弃/);
 });
 
-test('package.json／locale／client：0.5.2, displayName=自动叫醒, 短描述, 开关在 plugins.bundle.config', () => {
+test('package.json／locale／client：0.5.3, displayName=自动叫醒, 短描述, 开关在 plugins.bundle.config', () => {
   const here = fileURLToPath(new URL('..', import.meta.url));
   const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.5.2');
-  assert.equal(pkg.engines.dsh, '^0.3.0-rc.2 || ^0.4.0-rc.1', '须同时接受 DSH 0.3 与 0.4');
+  assert.equal(pkg.version, '0.5.3');
+  assert.equal(pkg.engines.dsh, '>=0.3.0-rc.2 <0.5.0-0', '须放行 0.3/0.4 全系并挡住 0.5 预发布');
   assert.equal(pkg.displayName, '自动叫醒');
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings'));
   const zh = JSON.parse(readFileSync(join(here, 'locale', 'zh.json'), 'utf8'));
@@ -54,7 +54,7 @@ test('package.json／locale／client：0.5.2, displayName=自动叫醒, 短描�
   assert.match(readme, /三种状态/);
 });
 
-test('0.5.2 署名：author 与随包 LICENSE 齐全', () => {
+test('0.5.3 署名：author 与随包 LICENSE 齐全', () => {
   const here = fileURLToPath(new URL('..', import.meta.url));
   const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
   assert.equal(pkg.author, '马斌（nannanpa）');
@@ -63,7 +63,7 @@ test('0.5.2 署名：author 与随包 LICENSE 齐全', () => {
   assert.match(license, /Copyright \(c\) 2026 nannanpa/);
 });
 
-test('0.5.2 冒烟：版本号一致（package.json = index.js VERSION = README 标题 = 日志示例 = CHANGELOG 条目）', () => {
+test('0.5.3 冒烟：版本号一致（package.json = index.js VERSION = README 标题 = 日志示例 = CHANGELOG 条目）', () => {
   const here = fileURLToPath(new URL('..', import.meta.url));
   const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
   const v = pkg.version;
@@ -78,7 +78,7 @@ test('0.5.2 冒烟：版本号一致（package.json = index.js VERSION = README 
   assert.match(changelog, new RegExp(`## v${esc}（`), 'CHANGELOG 须有当前版本条目');
 });
 
-test('0.5.2 冒烟：发布文档不指名道姓（决策者叙述中性，正式署名除外）', () => {
+test('0.5.3 冒烟：发布文档不指名道姓（决策者叙述中性，正式署名除外）', () => {
   const here = fileURLToPath(new URL('..', import.meta.url));
   const ALLOW = /作者：马斌（nannanpa）|`author: 马斌（nannanpa）`/;
   const bad = [];

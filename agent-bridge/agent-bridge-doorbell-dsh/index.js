@@ -14,7 +14,7 @@ import {
 } from './logic.js';
 import Schema from '@deepseek-ai/schemastery';
 
-const VERSION = '0.5.2';
+const VERSION = '0.5.3';
 const SEED_VERSION = '0.3.3';
 const LOG_DIR = join(homedir(), '.agent-bridge');
 
